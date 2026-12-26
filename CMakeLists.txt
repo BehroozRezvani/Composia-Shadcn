@@ -23,6 +23,7 @@ add_library(ComposiaShadcn STATIC
     src/Drawing.cpp
     src/Button.cpp
     src/Choice.cpp
+    src/Range.cpp
 )
 add_library(Composia::Shadcn ALIAS ComposiaShadcn)
 set_target_properties(ComposiaShadcn PROPERTIES EXPORT_NAME Shadcn DEBUG_POSTFIX d)

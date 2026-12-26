@@ -218,6 +218,36 @@ void choices(Application& app) {
             "Keyboard radio selection");
 }
 
+void ranges(Application& app) {
+    const Theme theme{Appearance{.dark = true, .animations = false}};
+    for (auto axis : {layout::Axis::horizontal, layout::Axis::vertical}) {
+        const bool vertical = axis == layout::Axis::vertical;
+        auto slider = std::make_shared<ui::Slider>(L"Gain", -50, 50, 25, 1, 10, axis);
+        theme.apply(*slider);
+        ElementTree tree(slider);
+        tree.set_background(theme.colors().background);
+        tree.set_viewport(vertical ? layout::Size{40, 200} : layout::Size{200, 40});
+        require(pixel(app, tree, vertical ? 20 : 150, vertical ? 50 : 20) == 0xffffff, "Slider thumb");
+        require(pixel(app, tree, vertical ? 20 : 60, vertical ? 140 : 20) == theme.colors().primary,
+                "Slider filled the wrong end");
+        const auto x = vertical ? 10.f : 150.f, y = vertical ? 50.f : 10.f;
+        require(pixel(app, tree, x, y) == theme.colors().background, "Idle halo");
+        tree.pointer({PointerEvent::Kind::move, {10, 10}});
+        require(pixel(app, tree, x, y) != theme.colors().background, "Missing slider halo");
+        tree.pointer_leave();
+        slider->set_value(vertical ? 50 : -50);
+        require(pixel(app, tree, vertical ? 20 : 12, vertical ? 12 : 20) == 0xffffff, "Endpoint clipped thumb");
+
+        auto splitter = std::make_shared<ui::Splitter>(L"Divider", 0, 200, 100, axis);
+        theme.apply(*splitter);
+        ElementTree panes(splitter);
+        panes.set_viewport(vertical ? layout::Size{200, 9} : layout::Size{9, 200});
+        const auto idle = pixel(app, panes, 4, 4);
+        panes.pointer({PointerEvent::Kind::move, {4, 4}});
+        require(pixel(app, panes, 4, 4) != idle, "No divider feedback");
+    }
+}
+
 }
 
 int main(int argc, char** argv) try {
@@ -227,6 +257,7 @@ int main(int argc, char** argv) try {
     motion_lifetime();
     buttons(app);
     choices(app);
+    ranges(app);
     app.close();
     return 0;
 } catch (const winrt::hresult_error& error) {
