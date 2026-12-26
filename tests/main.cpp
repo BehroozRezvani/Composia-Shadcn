@@ -295,6 +295,91 @@ void editing(Application& app) {
     require(box->options().placeholder == options.placeholder && box->text().empty(), "Hint became a value");
 }
 
+void scrollbars(Application& app) {
+    const auto pump = [](int delay) {
+        auto clock = std::make_shared<Element>();
+        ElementTree signals(clock);
+        signals.set_viewport({1, 1});
+        (void)signals.take_dirty_bounds();
+        shadcn::detail::Motion wake{true};
+        wake.request([&] { clock->invalidate(); }, delay);
+        next_frame(signals);
+    };
+    for (auto axis : {layout::Axis::vertical, layout::Axis::horizontal}) {
+        const bool vertical = axis == layout::Axis::vertical;
+        auto view = std::make_shared<ui::ScrollView>(L"Files", axis, 100);
+        auto content = std::make_shared<Element>();
+        content->set_preferred_size({400, 400});
+        view->set_content(content);
+        Theme{Appearance{}}.apply(*view);
+        ElementTree tree(view);
+        tree.set_background(0xffffff);
+        tree.set_viewport({100, 100});
+        auto thumb = [&](float across) { return pixel(app, tree, vertical ? across : 10, vertical ? 10 : across); };
+        require(thumb(97) == 0xffffff, "An idle scrollbar stayed visible");
+        tree.pointer({PointerEvent::Kind::move, vertical ? layout::Point{96, 10} : layout::Point{10, 96}});
+        (void)tree.take_dirty_bounds();
+        require(thumb(94) == 0xffffff, "The scrollbar expanded in a single frame");
+        const auto deadline = GetTickCount64() + 3000;
+        do {
+            next_frame(tree);
+            require(GetTickCount64() < deadline, "Scrollbar did not expand");
+        } while (thumb(94) == 0xffffff);
+        if (vertical) {
+            // Hold the pointer still longer than the hide delay, without any paints.
+            Theme{Appearance{}}.apply(*view);
+            require(thumb(97) != 0xffffff, "The hovered scrollbar disappeared");
+            pump(950);
+            tree.pointer_leave();
+            thumb(97);
+            pump(250);
+            require(thumb(97) != 0xffffff, "The fade started before the hold after leaving");
+            const auto limit = GetTickCount64() + 3000;
+            do {
+                next_frame(tree);
+                require(GetTickCount64() < limit, "The idle scrollbar did not fade");
+            } while (thumb(97) != 0xffffff);
+            // An eight-bit pixel can round to white before the curve reaches zero.
+            // Finish the transition, then verify a settled paint asks for no more frames.
+            pump(shadcn::detail::fast);
+            require(thumb(97) == 0xffffff, "The scrollbar returned without input");
+            (void)tree.take_dirty_bounds();
+            pump(64);
+            require(!tree.take_dirty_bounds(), "An idle scrollbar kept scheduling repaint");
+        }
+        tree.pointer_leave();
+        Theme{Appearance{.animations = false}}.apply(*view);
+        require(thumb(94) == 0xffffff && thumb(97) != 0xffffff, "Reduced motion hid the thin scrollbar");
+    }
+}
+
+void rows(Application& app) {
+    const Theme theme{Appearance{.animations = false}};
+    auto list = std::make_shared<ui::List>(L"Cities",
+        ui::Items{10000, [](std::size_t i) { return std::to_wstring(i); }}, 48, 144);
+    list->select(0);
+    theme.apply(*list);
+    ElementTree tree(list);
+    tree.set_viewport({240, 144});
+    tree.set_background(theme.colors().background);
+    require(pixel(app, tree, 120, 24) == theme.colors().accent &&
+            list->realized_count() < 10, "Selection fill or virtualization");
+    tree.pointer({PointerEvent::Kind::move, {16, 72}});
+    const auto hover = pixel(app, tree, 120, 72);
+    require(hover != theme.colors().accent && hover != theme.colors().background, "Hover resembles selection");
+    tree.pointer_leave();
+    list->set_items(ui::Items::strings({L"London", L"Prague"}));
+    list->select(1);
+    require(pixel(app, tree, 120, 72) == theme.colors().accent, "Selection after replacing rows");
+    Theme{Appearance{.highContrast = true,
+        .colors = {.window = 0x111111, .windowText = 0xffffff, .buttonFace = 0xffffff, .buttonText = 0}}}.apply(*list);
+    tree.set_background(0x111111);
+    require(pixel(app, tree, 16, 6, 96, 100, 36) > 0xaaaaaa, "Contrast list label on the window surface");
+    theme.apply(*list);
+    app.graphics().recreate();
+    require(pixel(app, tree, 120, 72) == theme.colors().accent, "Selection after device loss");
+}
+
 }
 
 int main(int argc, char** argv) try {
@@ -307,6 +392,8 @@ int main(int argc, char** argv) try {
     ranges(app);
     progress(app);
     editing(app);
+    scrollbars(app);
+    rows(app);
     app.close();
     return 0;
 } catch (const winrt::hresult_error& error) {
