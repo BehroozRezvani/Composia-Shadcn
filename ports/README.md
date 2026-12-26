@@ -1,17 +1,24 @@
 # Install with vcpkg
 
-The overlay builds this checkout and its pinned Composia 0.4 SDK for Windows
-x64. Put this overlay first if another port also provides Composia.
-For an app that builds Composia from source, follow the
-[source instructions](../README.md#installation).
+The overlay provides `composia-shadcn` and the Composia 0.4 revision it needs.
+It builds Debug and Release libraries for Windows x64.
 
-Add `composia-shadcn` to your app's `vcpkg.json` dependencies.
+Put this overlay first if another port also provides Composia. The theme
+needs revision `c86c4fb` or later. If you build Composia from source, use
+the [source instructions](../README.md#installation) instead.
+
+From your app's directory, get the overlay and add the theme to your
+`vcpkg.json` dependencies.
+
+```powershell
+git clone --depth 1 --branch v0.1.0 https://github.com/BehroozRezvani/Composia-Shadcn.git vendor/Composia-Shadcn
+```
 
 ```json
 { "dependencies": ["composia-shadcn"] }
 ```
 
-Use the static runtime and link the installed target.
+In `CMakeLists.txt`, use the static runtime before creating the app target.
 
 ```cmake
 cmake_minimum_required(VERSION 3.25)
@@ -23,15 +30,15 @@ add_executable(my_app WIN32 main.cpp ${COMPOSIA_MANIFEST})
 target_link_libraries(my_app PRIVATE Composia::Shadcn)
 ```
 
-From the app directory, with the theme checkout beside it, run these commands
-in an x64 Visual Studio developer PowerShell.
+Use an x64 Visual Studio developer PowerShell with `VCPKG_ROOT` set to your
+vcpkg checkout.
 
 ```powershell
 cmake -S . -B build -G "Ninja Multi-Config" -DCMAKE_CXX_COMPILER=clang-cl `
   "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" `
-  "-DVCPKG_OVERLAY_PORTS=$PWD/../Composia-Shadcn/ports" -DVCPKG_TARGET_TRIPLET=x64-windows-static
+  "-DVCPKG_OVERLAY_PORTS=$PWD/vendor/Composia-Shadcn/ports" -DVCPKG_TARGET_TRIPLET=x64-windows-static
 cmake --build build --config Release
 ```
 
-vcpkg caches builds by port metadata. For local theme development, use
-`add_subdirectory` so source edits trigger a rebuild.
+The overlay builds the theme from this checkout. For local development,
+use `add_subdirectory` so source edits trigger a rebuild without a port version change.

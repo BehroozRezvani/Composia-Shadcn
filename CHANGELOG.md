@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0 - 2026-12-26
 
 - Add `Composia::Shadcn` with light and dark Neutral palettes, text scaling,
   system contrast colors and reduced motion.
