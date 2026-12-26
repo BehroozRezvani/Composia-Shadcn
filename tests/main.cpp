@@ -159,6 +159,24 @@ void buttons(Application& app) {
     require(pixel(app, tree, 12, 18) == contrast.colors.buttonFace, "Contrast colors lost to custom colors");
 }
 
+void keyboard_focus(Application& app) {
+    const Theme theme{Appearance{.highContrast = true, .colors = {.window = 0, .windowText = 0xffffff,
+        .buttonFace = 0xffffff, .buttonText = 0, .highlight = 0x003399, .highlightText = 0xffffff}}};
+    const auto check = [&](std::shared_ptr<ui::Control> control) {
+        ElementWindow window(app, L"Focus", 200, 90, control);
+        theme.apply(window);
+        auto& tree = window.elements();
+        tree.set_viewport({180, 36});
+        require(pixel(app, tree, 1, 18) == 0xffffff, "Unfocused control has a thick border");
+        tree.focus(control.get());
+        SendMessageW(window.hwnd(), WM_KEYDOWN, VK_SHIFT, 0);
+        require(control->focus_visible() && pixel(app, tree, 1, 18) == 0, "High contrast focus is invisible");
+    };
+    check(std::make_shared<ui::Button>(L"Save", [] {}));
+    check(std::make_shared<ui::Dropdown>(L"Choose", ui::Items::strings({L"Blue"})));
+    check(std::make_shared<ui::Menu>(L"Edit", ui::Items::strings({L"Copy"})));
+}
+
 void choices(Application& app) {
     using Kind = PointerEvent::Kind;
     const Theme theme{Appearance{.animations = false}};
@@ -449,14 +467,66 @@ void popups(Application& app) {
             suggestions.popup().tokens().foreground == palette.popoverForeground, "Popup surface role");
 }
 
+void window_theme(Application& app) {
+    auto panel = std::make_shared<Element>(ElementLayout{ElementLayout::Kind::stack});
+    auto title = std::make_shared<Text>(L"shadcn/ui", Text::Style{.wrap = true});
+    auto button = std::make_shared<ui::Button>(L"Apply", [] {});
+    panel->add(title);
+    panel->add(button);
+    ElementWindow window(app, L"Theme", 260, 140, panel);
+    Theme theme{Appearance{.dark = true, .textScale = 1.25f}};
+    theme.apply(window);
+    require(button->tokens() == theme.tokens() && title->style().fontSize == 20, "Tree styling");
+    theme.apply(*title, shadcn::TextStyle::headline);
+    require(title->style().fontSize == 37.5f && title->style().wrap &&
+            title->style().foreground == theme.colors().foreground, "Headline or application wrapping");
+    Theme{Appearance{.highContrast = true, .colors = {.windowText = 0x258799}}}.apply(window);
+    require(title->style().foreground == 0x258799, "High contrast text");
+}
+
+void desktop(Application& app) {
+    const Theme theme{Appearance{}};
+    auto panel = std::make_shared<Element>(ElementLayout{ElementLayout::Kind::canvas});
+    auto field = std::make_shared<ui::Dropdown>(L"Theme", ui::Items::strings({L"Light", L"Dark", L"System"}));
+    field->set_preferred_size({160, 64});
+    field->set_offset({20, 32});
+    field->set_selected(1);
+    panel->add(field);
+    ElementWindow window(app, L"Select menus", 260, 300, panel);
+    theme.apply(window);
+    window.show(SW_SHOWNORMAL);
+    UpdateWindow(window.hwnd());
+    for (bool enabled : {true, false}) {
+        Theme{Appearance{.animations = enabled}}.apply(*field);
+        require(window.focus_element(*field) && field->open(), "Opening a detached popup");
+        auto* popup = field->popup_window();
+        require(popup && popup->is_open() && field->focused(), "Popup lost keyboard ownership");
+        const auto list = field->popup().viewport_bounds();
+        require(std::abs(list.width - 160) <= 1 && std::abs(list.height - 96) <= 1, "Detached list geometry");
+        SendMessageW(window.hwnd(), WM_KEYDOWN, VK_DOWN, 0);
+        SendMessageW(window.hwnd(), WM_KEYDOWN, VK_ESCAPE, 0);
+        require(!field->expanded() && field->selected() == 1, "Escape accepted an uncommitted selection");
+    }
+    ui::ContextMenu menu(L"Commands", ui::Items::strings({L"Copy", L"Paste"}), 48);
+    theme.apply(menu);
+    require(menu.show(window, {20, 80}) && menu.list().tokens().background == theme.colors().popover,
+            "Menu did not inherit the popup surface");
+    menu.close();
+}
 }
 
 int main(int argc, char** argv) try {
     const std::string_view mode = argc > 1 ? argv[1] : "";
-    Application app{mode == "--warp"};
+    Application app{mode == "--warp" || mode == "--desktop-warp"};
+    if (mode.starts_with("--desktop")) {
+        desktop(app);
+        app.close();
+        return 0;
+    }
     motion();
     motion_lifetime();
     buttons(app);
+    keyboard_focus(app);
     choices(app);
     ranges(app);
     progress(app);
@@ -464,6 +534,7 @@ int main(int argc, char** argv) try {
     scrollbars(app);
     rows(app);
     popups(app);
+    window_theme(app);
     app.close();
     return 0;
 } catch (const winrt::hresult_error& error) {

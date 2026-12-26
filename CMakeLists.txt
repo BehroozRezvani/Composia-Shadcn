@@ -28,6 +28,7 @@ add_library(ComposiaShadcn STATIC
     src/TextBox.cpp
     src/List.cpp
     src/Picker.cpp
+    src/Window.cpp
 )
 add_library(Composia::Shadcn ALIAS ComposiaShadcn)
 set_target_properties(ComposiaShadcn PROPERTIES EXPORT_NAME Shadcn DEBUG_POSTFIX d)
@@ -44,6 +45,12 @@ if(COMPOSIA_SHADCN_TESTS)
     target_link_libraries(shadcn-tests PRIVATE Composia::Shadcn)
     add_test(NAME shadcn COMMAND shadcn-tests)
     add_test(NAME shadcn-warp COMMAND shadcn-tests --warp)
+    option(COMPOSIA_SHADCN_DESKTOP_TESTS "Run popup tests on an isolated desktop" OFF)
+    if(COMPOSIA_SHADCN_DESKTOP_TESTS)
+        add_test(NAME shadcn-popup COMMAND shadcn-tests --desktop)
+        add_test(NAME shadcn-popup-warp COMMAND shadcn-tests --desktop-warp)
+        set_tests_properties(shadcn-popup shadcn-popup-warp PROPERTIES LABELS desktop RUN_SERIAL TRUE TIMEOUT 30)
+    endif()
 endif()
 
 if(COMPOSIA_SHADCN_INSTALL)
