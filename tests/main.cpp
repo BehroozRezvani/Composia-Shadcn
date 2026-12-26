@@ -159,6 +159,65 @@ void buttons(Application& app) {
     require(pixel(app, tree, 12, 18) == contrast.colors.buttonFace, "Contrast colors lost to custom colors");
 }
 
+void choices(Application& app) {
+    using Kind = PointerEvent::Kind;
+    const Theme theme{Appearance{.animations = false}};
+    auto box = std::make_shared<ui::Toggle>(L"Notifications");
+    ElementTree tree(box);
+    tree.set_viewport({200, 32});
+    tree.set_background(theme.colors().background);
+    theme.apply(*box);
+    require(pixel(app, tree, 12, 16) == theme.colors().background, "Empty checkbox");
+    tree.focus(box.get());
+    tree.key({VK_SPACE, true});
+    tree.key({VK_SPACE, false});
+    require(box->checked() && pixel(app, tree, 8, 11) == theme.colors().primary, "Checked fill");
+    theme.apply(*box, shadcn::ToggleStyle::toggleSwitch);
+    require(pixel(app, tree, 27, 16) == theme.colors().background, "Switch thumb");
+    const auto send = [&](Kind kind, float x) {
+        tree.pointer({kind, {x, 16}, PointerEvent::Button::left});
+    };
+    send(Kind::down, 27);
+    send(Kind::move, 13);
+    require(box->drag_position() == 0 && box->checked() &&
+            pixel(app, tree, 13, 16) == theme.colors().background, "Switch drag did not preview");
+    tree.key({VK_ESCAPE, true});
+    send(Kind::up, 13);
+    require(box->checked() && !box->drag_position(), "Escape did not cancel");
+    send(Kind::down, 27);
+    send(Kind::move, 13);
+    send(Kind::up, 13);
+    require(!box->checked(), "Switch release");
+    const auto off = pixel(app, tree, 28, 16);
+    box->set_enabled(false);
+    const auto disabled = pixel(app, tree, 28, 16);
+    require(disabled > off && disabled < theme.colors().background, "Disabled off switch");
+    box->set_checked(true);
+    require(pixel(app, tree, 27, 16) == theme.colors().background, "Disabled thumb picked up track color");
+    const Theme dark{Appearance{.dark = true, .animations = false}};
+    dark.apply(*box, shadcn::ToggleStyle::toggleSwitch);
+    tree.set_background(dark.colors().card);
+    // An eight-bit layer can round either half of the composite by one level.
+    const auto thumb = pixel(app, tree, 27, 16);
+    require(thumb >= 0x161616 && thumb <= 0x181818, "Disabled dark thumb picked up track color");
+    box->set_enabled(true);
+    theme.apply(*box);
+    send(Kind::down, 13);
+    send(Kind::move, 29);
+    require(!box->drag_position(), "Checkbox kept the switch gesture");
+    send(Kind::up, 29);
+    auto group = std::make_shared<ui::RadioGroup>(L"Sort", std::vector<std::wstring>{L"Date", L"Size"});
+    theme.apply(*group);
+    ElementTree radios(group);
+    radios.set_viewport({180, 80});
+    radios.update_layout();
+    radios.focus(group.get());
+    radios.key({VK_DOWN, true});
+    const auto r = group->option(1).viewport_bounds();
+    require(group->selected() == 1 && pixel(app, radios, 12, r.y + r.height / 2) == theme.colors().primary,
+            "Keyboard radio selection");
+}
+
 }
 
 int main(int argc, char** argv) try {
@@ -167,6 +226,7 @@ int main(int argc, char** argv) try {
     motion();
     motion_lifetime();
     buttons(app);
+    choices(app);
     app.close();
     return 0;
 } catch (const winrt::hresult_error& error) {
