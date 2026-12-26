@@ -1,0 +1,27 @@
+include(CMakeFindDependencyMacro)
+if(NOT TARGET Composia::UI)
+    find_dependency(Composia 0.4 CONFIG COMPONENTS Controls)
+endif()
+
+# A prebuilt theme and the application must use the same Composia SDK.
+if(TARGET Composia::Controls)
+    get_target_property(_controls_imported Composia::Controls IMPORTED)
+    if(_controls_imported AND Composia_VERSION MATCHES "^0[.]4([.]|$)")
+        unset(_controls_imported)
+        include("${CMAKE_CURRENT_LIST_DIR}/RequireComposia.cmake")
+        if(_shadcn_error)
+            set(ComposiaShadcn_FOUND FALSE)
+            set(ComposiaShadcn_NOT_FOUND_MESSAGE "${_shadcn_error}")
+            unset(_shadcn_error)
+            return()
+        endif()
+        unset(_shadcn_error)
+        include("${CMAKE_CURRENT_LIST_DIR}/ComposiaShadcnTargets.cmake")
+        return()
+    endif()
+    unset(_controls_imported)
+endif()
+set(ComposiaShadcn_FOUND FALSE)
+string(CONCAT ComposiaShadcn_NOT_FOUND_MESSAGE
+    "Use the installed Composia 0.4 SDK with controls. If you build Composia from source, "
+    "also build ComposiaShadcn from source with FetchContent or add_subdirectory.")

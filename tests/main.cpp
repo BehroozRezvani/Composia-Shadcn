@@ -1,0 +1,178 @@
+#include <composia/Shadcn.hpp>
+#include "../src/Motion.hpp"
+#include <composia/Application.hpp>
+#include <composia/TextLayout.hpp>
+#include <composia/ScopedSurfaceDraw.hpp>
+#include <composia/TextBox.hpp>
+#include <composia/Picker.hpp>
+#include <composia/Progress.hpp>
+#include <composia/ElementWindow.hpp>
+#include <composia/Text.hpp>
+#include <algorithm>
+#include <cmath>
+#include <iostream>
+#include <string_view>
+
+using namespace composia;
+namespace ui = composia::controls;
+using shadcn::Theme;
+
+namespace {
+void require(bool condition, const char* message) {
+    if (!condition) { throw std::runtime_error(message); }
+}
+
+// Read a DIP position from the actual Composition atlas, including its BeginDraw offset.
+std::uint32_t pixel(Application& app, ElementTree& tree, float x, float y, UINT dpi = 96, UINT width = 1, UINT height = 1) {
+    using namespace winrt::Windows::Graphics::DirectX;
+    const auto& graphics = app.graphics();
+    auto surface = graphics.composition_device().CreateDrawingSurface({512, 512},
+        DirectXPixelFormat::B8G8R8A8UIntNormalized, DirectXAlphaMode::Premultiplied);
+    tree.update_layout();
+    ScopedSurfaceDraw draw{surface, graphics, dpi};
+    tree.paint(draw);
+    auto* dc = draw.context().get();
+    wil::com_ptr<ID2D1Bitmap1> copy;
+    const auto properties = D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_CPU_READ | D2D1_BITMAP_OPTIONS_CANNOT_DRAW,
+        dc->GetPixelFormat());
+    THROW_IF_FAILED(dc->CreateBitmap({width, height}, nullptr, 0, properties, copy.put()));
+    const auto offset = draw.update_offset();
+    const UINT32 left = offset.x + static_cast<UINT32>(x * dpi / 96);
+    const UINT32 top = offset.y + static_cast<UINT32>(y * dpi / 96);
+    const D2D1_RECT_U source{left, top, left + width, top + height};
+    // CopyFromRenderTarget requires an empty clip stack. Restore the surface clip before finish.
+    dc->PopAxisAlignedClip();
+    const HRESULT copied = copy->CopyFromRenderTarget(nullptr, dc, &source);
+    dc->PushAxisAlignedClip(draw.update_bounds(), D2D1_ANTIALIAS_MODE_ALIASED);
+    THROW_IF_FAILED(copied);
+    draw.finish();
+    D2D1_MAPPED_RECT data;
+    THROW_IF_FAILED(copy->Map(D2D1_MAP_OPTIONS_READ, &data));
+    // Larger patches let tests find ink without depending on a particular glyph rasterizer.
+    std::uint32_t color{};
+    for (UINT row = 0; row < height; ++row) {
+        for (UINT col = 0; col < width; ++col) {
+            auto* b = data.bits + row * data.pitch + 4 * col;
+            color = std::max(color, std::uint32_t((b[2] << 16) | (b[1] << 8) | b[0]));
+        }
+    }
+    THROW_IF_FAILED(copy->Unmap());
+    return color;
+}
+
+void motion() {
+    using namespace shadcn::detail;
+    using namespace std::chrono_literals;
+    require(!Theme{Appearance{.animations = false}}.animations(), "Ignored the system motion preference");
+    Transition t;
+    Frame first{Time{}, true};
+    require(t.to(first, 0) == 0 && !first.moving, "An initial state started an animation");
+    require(t.to(first, 1) == 0 && first.moving, "The first frame skipped the starting state");
+    Frame mid{first.now + 40ms, true};
+    const auto value = t.to(mid, 1);
+    require(value > 0 && value < 1 && t.to(mid, 0) == value, "Reversing changed the displayed value");
+    Frame end{mid.now + 150ms, true};
+    require(t.to(end, 0) == 0 && !end.moving, "The transition did not finish");
+    t.to(end, 1);
+    Frame reduced{end.now + 5ms, false};
+    require(t.to(reduced, 1) == 1 && !reduced.moving, "Disabling animations left a transition running");
+}
+
+// Pump the desktop dispatcher until a renderer damages the tree. A missing tick
+// fails on the deadline, independent of the machine's frame rate.
+void next_frame(ElementTree& tree) {
+    const auto deadline = GetTickCount64() + 3000;
+    while (!tree.take_dirty_bounds()) {
+        require(GetTickCount64() < deadline, "An animation did not request another frame");
+        MsgWaitForMultipleObjectsEx(0, nullptr, 30, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+        MSG message{};
+        while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&message);
+            DispatchMessageW(&message);
+        }
+    }
+}
+
+void motion_lifetime() {
+    using shadcn::detail::Motion;
+    auto target = std::make_shared<Element>();
+    ElementTree tree(target);
+    tree.set_viewport({50, 50});
+    (void)tree.take_dirty_bounds();
+    bool stale{};
+    for (int i = 0; i < 100; ++i) {
+        Motion abandoned{true};
+        abandoned.request([&] { stale = true; }, 1);
+    }
+    Motion reduced{false};
+    reduced.request([&] { stale = true; }, 1);
+    Motion live{true};
+    int paints{};
+    live.request([&] { stale = true; }, 500);
+    live.request([&] { ++paints; target->invalidate(); });
+    next_frame(tree);
+    require(!stale && paints == 1, "A cancelled or superseded repaint ran");
+}
+
+void buttons(Application& app) {
+    using namespace shadcn;
+    for (bool dark : {false, true}) {
+        const Theme theme{Appearance{.dark = dark, .animations = false}};
+        const auto colors = theme.colors();
+        auto button = std::make_shared<ui::Button>(L"Accept", [] {});
+        ElementTree tree(button);
+        tree.set_viewport({160, 36});
+        tree.set_background(colors.background);
+        theme.apply(*button);
+        require(pixel(app, tree, 14, 18, 144) == colors.primary && button->desired_size().height >= 36,
+                "Primary button at 150% DPI");
+        require(pixel(app, tree, 0, 0) == colors.background, "Button lost its rounded corners");
+        tree.pointer({PointerEvent::Kind::move, {50, 18}});
+        require(pixel(app, tree, 14, 18) != colors.primary, "No hover feedback");
+        tree.pointer_leave();
+        theme.apply(*button, ButtonStyle::secondary);
+        require(pixel(app, tree, 14, 18) == colors.secondary, "Secondary fill");
+        theme.apply(*button, ButtonStyle::outline);
+        require(pixel(app, tree, 0, 18) == colors.input, "Outline border");
+        theme.apply(*button, ButtonStyle::ghost);
+        require(pixel(app, tree, 14, 18) == colors.background, "Ghost filled while at rest");
+        tree.pointer({PointerEvent::Kind::move, {50, 18}});
+        require(pixel(app, tree, 14, 18) != colors.background, "Missing ghost hover");
+        theme.apply(*button, ButtonStyle::link);
+        require(pixel(app, tree, 80, 27) == colors.primary, "Missing link underline");
+        tree.pointer_leave();
+        theme.apply(*button, ButtonStyle::destructive);
+        require(pixel(app, tree, 14, 18) == colors.destructive, "Destructive fill");
+        button->set_enabled(false);
+        require(pixel(app, tree, 14, 18) != colors.destructive, "Disabled button still appears active");
+    }
+    auto palette = ColorScheme::light();
+    palette.primary = 0x175be0;
+    auto button = std::make_shared<ui::Button>(L"Save", [] {});
+    ElementTree tree(button);
+    tree.set_viewport({150, 36});
+    Theme{Appearance{}, palette}.apply(*button);
+    require(pixel(app, tree, 9, 18) == palette.primary, "Custom palette did not outlive Theme");
+    const Appearance contrast{.highContrast = true, .colors = {.window = 0x010203, .windowText = 0xffffff,
+        .buttonFace = 0x152030, .buttonText = 0xffffff, .highlight = 0x008080, .highlightText = 0xffffff}};
+    Theme{contrast, palette}.apply(*button, ButtonStyle::destructive);
+    require(pixel(app, tree, 12, 18) == contrast.colors.buttonFace, "Contrast colors lost to custom colors");
+}
+
+}
+
+int main(int argc, char** argv) try {
+    const std::string_view mode = argc > 1 ? argv[1] : "";
+    Application app{mode == "--warp"};
+    motion();
+    motion_lifetime();
+    buttons(app);
+    app.close();
+    return 0;
+} catch (const winrt::hresult_error& error) {
+    std::wcerr << error.message().c_str() << L'\n';
+    return 1;
+} catch (const std::exception& error) {
+    std::cerr << error.what() << '\n';
+    return 1;
+}

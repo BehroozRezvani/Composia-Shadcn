@@ -1,0 +1,53 @@
+cmake_minimum_required(VERSION 3.25)
+project(ComposiaShadcn VERSION 0.1.0 LANGUAGES CXX)
+
+option(COMPOSIA_SHADCN_TESTS "Build renderer tests" ${PROJECT_IS_TOP_LEVEL})
+option(COMPOSIA_SHADCN_INSTALL "Install the library and CMake package" ${PROJECT_IS_TOP_LEVEL})
+
+if(PROJECT_IS_TOP_LEVEL AND NOT DEFINED CMAKE_MSVC_RUNTIME_LIBRARY)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
+if(NOT TARGET Composia::Controls)
+    include(cmake/Composia.cmake)
+endif()
+
+include(cmake/RequireComposia.cmake)
+if(_shadcn_error)
+    message(FATAL_ERROR "${_shadcn_error}")
+endif()
+
+include(GNUInstallDirs)
+add_library(ComposiaShadcn STATIC
+    src/Theme.cpp
+    src/Motion.cpp
+    src/Drawing.cpp
+    src/Button.cpp
+)
+add_library(Composia::Shadcn ALIAS ComposiaShadcn)
+set_target_properties(ComposiaShadcn PROPERTIES EXPORT_NAME Shadcn DEBUG_POSTFIX d)
+target_compile_features(ComposiaShadcn PUBLIC cxx_std_23)
+target_compile_options(ComposiaShadcn PRIVATE /W4)
+target_include_directories(ComposiaShadcn PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+target_link_libraries(ComposiaShadcn PUBLIC Composia::Controls PRIVATE dxguid dwmapi)
+
+if(COMPOSIA_SHADCN_TESTS)
+    enable_testing()
+    add_executable(shadcn-tests tests/main.cpp ${COMPOSIA_MANIFEST})
+    target_link_libraries(shadcn-tests PRIVATE Composia::Shadcn)
+    add_test(NAME shadcn COMMAND shadcn-tests)
+    add_test(NAME shadcn-warp COMMAND shadcn-tests --warp)
+endif()
+
+if(COMPOSIA_SHADCN_INSTALL)
+    include(CMakePackageConfigHelpers)
+    set(package_dir "${CMAKE_INSTALL_LIBDIR}/cmake/ComposiaShadcn")
+    install(TARGETS ComposiaShadcn EXPORT ComposiaShadcnTargets)
+    install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+    install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/ComposiaShadcn)
+    install(EXPORT ComposiaShadcnTargets NAMESPACE Composia:: DESTINATION ${package_dir})
+    write_basic_package_version_file(ComposiaShadcnConfigVersion.cmake COMPATIBILITY SameMinorVersion)
+    install(FILES cmake/RequireComposia.cmake cmake/ComposiaShadcnConfig.cmake
+        "${CMAKE_CURRENT_BINARY_DIR}/ComposiaShadcnConfigVersion.cmake" DESTINATION ${package_dir})
+endif()
