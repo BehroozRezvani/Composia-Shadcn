@@ -273,6 +273,28 @@ void progress(Application& app) {
     require(pixel(app, tree, 20, 2) != look.colors().primary, "Busy motion ran into an empty ring");
 }
 
+void editing(Application& app) {
+    TextBox::Options options{.name = L"Name", .maxLength = 16, .placeholder = L"Type a name"};
+    auto box = std::make_shared<TextBox>(options, L"London");
+    box->select(1, 3);
+    const Theme theme{Appearance{.dark = true}};
+    theme.apply(*box);
+    require(box->text() == L"London" && box->selection().start == 1 && box->selection().end == 3 &&
+            box->options().maxLength == 16, "Styling replaced the editor state");
+    ElementTree tree(box);
+    tree.set_viewport({200, 72});
+    tree.set_background(theme.colors().card);
+    require(pixel(app, tree, 150, 65) > theme.colors().card, "Dark input did not tint the card");
+    tree.focus(box.get());
+    require(pixel(app, tree, 100, 0) == theme.colors().ring &&
+            pixel(app, tree, 100, 71) == theme.colors().ring, "The focus outline is missing");
+    box->set_enabled(false);
+    const auto edge = pixel(app, tree, 100, 71);
+    require(edge < theme.colors().input && edge > pixel(app, tree, 100, 66), "Disabled outline");
+    box->set_text(L"");
+    require(box->options().placeholder == options.placeholder && box->text().empty(), "Hint became a value");
+}
+
 }
 
 int main(int argc, char** argv) try {
@@ -284,6 +306,7 @@ int main(int argc, char** argv) try {
     choices(app);
     ranges(app);
     progress(app);
+    editing(app);
     app.close();
     return 0;
 } catch (const winrt::hresult_error& error) {
