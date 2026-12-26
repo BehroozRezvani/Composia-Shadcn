@@ -27,6 +27,7 @@ add_library(ComposiaShadcn STATIC
     src/Progress.cpp
     src/TextBox.cpp
     src/List.cpp
+    src/Picker.cpp
 )
 add_library(Composia::Shadcn ALIAS ComposiaShadcn)
 set_target_properties(ComposiaShadcn PROPERTIES EXPORT_NAME Shadcn DEBUG_POSTFIX d)

@@ -1,0 +1,104 @@
+#include "Drawing.hpp"
+#include "Motion.hpp"
+#include "Rows.hpp"
+#include <composia/Picker.hpp>
+#include <dwmapi.h>
+#include <algorithm>
+#include <cmath>
+
+namespace composia::shadcn {
+namespace {
+using namespace detail;
+
+StyleTokens menu_tokens(const Theme& theme) {
+    auto t = theme.tokens();
+    t.background = theme.colors().popover;
+    t.foreground = theme.colors().popoverForeground;
+    t.border = theme.colors().border;
+    return t;
+}
+}
+
+void Theme::apply(controls::Picker& picker) const {
+    const bool menu = picker.popup().role() == controls::ListRole::menu;
+    picker.set_tokens(tokens_);
+    auto label = Label::attach(picker, tokens_.fontSize, 48, 36, DWRITE_TEXT_ALIGNMENT_LEADING,
+                               menu ? 0.f : 112 * tokens_.fontSize / 14);
+    picker.set_renderer([&picker, label, menu, colors = colors_, contrast = contrast_, dark = dark_,
+                         motion = Motion{animations_}, hover = Transition{}]
+        (ScopedSurfaceDraw& draw, const controls::Control& c, State s, const StyleTokens& t) mutable {
+        const auto r = bounds(c);
+        const bool selected = !menu && picker.selected().has_value();
+        const Paint p{draw, t, s, colors, contrast};
+        auto f = motion.frame();
+        const bool hot = !s.disabled && (s.hovered || s.pressed || picker.expanded());
+        const float amount = hover.to(f, hot ? 1.f : 0.f);
+        if (f.moving) { motion.request([&picker] { picker.invalidate(); }); }
+        const bool highlight = contrast && hot;
+        if (contrast) {
+            p.fill(r, t.radius, p.brush(highlight ? t.accent : t.background));
+        } else if (dark) {
+            p.fill(r, t.radius, p.brush(t.border, .3f + .2f * amount));
+        } else {
+            p.fill(r, t.radius, p.brush(mix(t.background, t.hover, menu ? amount : amount * .45f)));
+        }
+        p.outline(r, t.radius, contrast ? p.text(highlight) : p.brush(t.border, s.disabled ? .5f : 1.f));
+        const auto ink = s.disabled || contrast || menu || selected ? p.text(highlight) : p.brush(colors.mutedForeground);
+        label->paint(draw, selected ? picker.selected_text() : c.name(), t.fontSize,
+                     {12, 0, r.width - 44, r.height}, ink);
+        const float x = r.width - 20, y = r.height / 2;
+        auto arrow = contrast || s.disabled ? p.text(highlight) : p.brush(t.foreground, .5f);
+        draw.context()->DrawLine({x - 4, y - 2}, {x + .5f, y + 2.5f}, arrow, 1.5f);
+        draw.context()->DrawLine({x - .5f, y + 2.5f}, {x + 4, y - 2}, arrow, 1.5f);
+        p.focus(r, t.radius);
+    });
+
+    const auto t = menu_tokens(*this);
+    picker.set_popup_tokens(t);
+    picker.set_popup_renderer({});
+    picker.set_row_renderer(rows(picker.popup(), *this, nullptr, &picker));
+    picker.set_popup_presentation({
+        .minimumRowHeight = 32 * t.fontSize / 14,
+        .padding = 4,
+        .paintHost = [t, colors = colors_, contrast = contrast_](ScopedSurfaceDraw& draw, layout::Size size) {
+            const Paint p{draw, t, {}, colors, contrast};
+            Rect r{0, 0, size.width, size.height};
+            p.fill(r, t.radius, p.brush(t.background));
+            p.outline(r, t.radius, p.brush(t.border));
+        },
+        .prepareWindow = [t, animate = animations_](PopupWindow& window) {
+            window.set_background(t.background);
+            (void)window.set_backdrop(Window::Backdrop::none);
+            const auto corners = DWMWCP_ROUND;
+            (void)DwmSetWindowAttribute(window.hwnd(), DWMWA_WINDOW_CORNER_PREFERENCE, &corners, sizeof(corners));
+            const COLORREF border = RGB(t.border >> 16, t.border >> 8, t.border);
+            (void)DwmSetWindowAttribute(window.hwnd(), DWMWA_BORDER_COLOR, &border, sizeof(border));
+            auto& target = window.composition_target();
+            const auto& canvas = target.canvas();
+            canvas.StopAnimation(L"Opacity");
+            canvas.Opacity(1);
+            if (animate) {
+                target.set_background({255, static_cast<std::uint8_t>(t.background >> 16),
+                                       static_cast<std::uint8_t>(t.background >> 8), static_cast<std::uint8_t>(t.background)});
+                auto fade = canvas.Compositor().CreateScalarKeyFrameAnimation();
+                fade.InsertKeyFrame(0, 0);
+                fade.InsertKeyFrame(1, 1);
+                fade.Duration(std::chrono::milliseconds{fast});
+                canvas.StartAnimation(L"Opacity", fade);
+            }
+        }
+    });
+}
+
+void Theme::apply(controls::ContextMenu& menu) const {
+    menu.set_tokens(menu_tokens(*this));
+    menu.set_vertical_padding(4);
+    menu.set_row_renderer(rows(menu.list(), *this));
+}
+
+void Theme::apply(controls::AutoSuggest& suggestions) const {
+    suggestions.set_tokens(menu_tokens(*this));
+    suggestions.set_vertical_padding(4);
+    suggestions.set_row_renderer(rows(suggestions.popup(), *this));
+}
+} // namespace composia::shadcn

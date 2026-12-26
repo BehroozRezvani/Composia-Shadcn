@@ -380,6 +380,75 @@ void rows(Application& app) {
     require(pixel(app, tree, 120, 72) == theme.colors().accent, "Selection after device loss");
 }
 
+void popups(Application& app) {
+    auto palette = shadcn::ColorScheme::dark();
+    palette.popoverForeground = 0xe0efff;
+    const Theme theme{Appearance{.dark = true, .animations = false}, palette};
+    auto picker = std::make_shared<ui::Dropdown>(L"Theme", ui::Items::strings({L"System", L"Light", L"Dark"}));
+    theme.apply(*picker);
+    auto panel = std::make_shared<Element>(ElementLayout{ElementLayout::Kind::stack});
+    panel->add(picker);
+    ElementTree tree(std::make_shared<ui::PopupHost>(panel));
+    tree.set_viewport({200, 260});
+    tree.update_layout();
+    const auto before = pixel(app, tree, 120, 0);
+    require(picker->open(), "Empty dropdown did not open");
+    const auto checked = [&](int i) {
+        const auto bounds = picker->popup().viewport_bounds();
+        return pixel(app, tree, bounds.x + bounds.width - 21, bounds.y + 32 * i + 10, 96, 14, 12) > 0xaaaaaa;
+    };
+    require(!checked(0), "An empty dropdown showed a check mark");
+    picker->close();
+    picker->set_selected(0);
+    require(before == theme.colors().input && pixel(app, tree, 120, 0) == before, "Dropdown frame shifted on selection");
+    require(picker->open(), "Dropdown did not open");
+    const auto b = picker->popup().viewport_bounds();
+    require(b.width == 192 && b.y == 40 && b.height == 96 && picker->focused(),
+            "The menu did not start below its field");
+    require(pixel(app, tree, 116, 56) == theme.colors().accent, "The selected row is missing");
+    tree.key({VK_DOWN, true});
+    require(checked(0) && !checked(1), "Moving the preview changed the check mark");
+    picker->set_selected(2);
+    require(!checked(0) && checked(2), "A programmatic selection left the old check mark");
+    picker->set_selected(0);
+    tree.key({VK_ESCAPE, true});
+    require(!picker->expanded() && picker->selected() == 0, "Escape committed the preview");
+    picker->open();
+    tree.key({VK_DOWN, true});
+    tree.key({VK_RETURN, true});
+    require(picker->selected() == 1, "Enter did not accept the selection");
+    auto redirect = picker->on_selection([&](auto value) {
+        if (value == 0) { picker->set_selected(2); }
+    });
+    theme.apply(*picker);
+    picker->set_selected(0);
+    require(picker->open() && picker->selected() == 2 && checked(2) && !checked(0),
+            "An earlier handler redirected the selection but the menu kept the original check mark");
+    picker->close();
+    Theme{Appearance{.textScale = 1.5f}}.apply(*picker);
+    tree.update_layout();
+    require(picker->desired_size().width >= 168, "Dropdown width did not scale");
+    theme.apply(*picker);
+    auto trigger = std::make_shared<ui::Menu>(L"Additional commands", ui::Items::strings({L"Copy"}));
+    Theme{Appearance{.highContrast = true, .colors = {.window = 0x111111, .windowText = 0xffffff,
+        .buttonFace = 0xffffff, .buttonText = 0, .highlight = 0x003399, .highlightText = 0xffffff}}}.apply(*trigger);
+    ElementTree button(trigger);
+    button.set_viewport({250, 40});
+    require(pixel(app, button, 120, 0) != 0xffffff && pixel(app, button, 196, 16) == 0xffffff &&
+            trigger->desired_size().width > 150, "Menu outline, measurement or contrast face");
+    button.pointer({PointerEvent::Kind::move, {100, 16}});
+    require(pixel(app, button, 196, 16) == 0x003399, "High contrast menu hover");
+    ui::ContextMenu menu(L"Edit", ui::Items::strings({L"Copy"}));
+    theme.apply(menu);
+    auto editor = std::make_shared<TextBox>(TextBox::Options{.name = L"Filter"});
+    ElementWindow window(app, L"Search", 200, 120, editor);
+    ui::AutoSuggest suggestions(window, editor, [](std::wstring, ui::AutoSuggest::Reply send) { send({L"London"}); });
+    theme.apply(suggestions);
+    require(picker->popup().tokens().background == theme.colors().popover &&
+            suggestions.popup().tokens().background == theme.colors().popover &&
+            suggestions.popup().tokens().foreground == palette.popoverForeground, "Popup surface role");
+}
+
 }
 
 int main(int argc, char** argv) try {
@@ -394,6 +463,7 @@ int main(int argc, char** argv) try {
     editing(app);
     scrollbars(app);
     rows(app);
+    popups(app);
     app.close();
     return 0;
 } catch (const winrt::hresult_error& error) {
