@@ -33,6 +33,8 @@ add_executable(my_app WIN32 main.cpp ${COMPOSIA_MANIFEST})
 target_link_libraries(my_app PRIVATE Composia::Shadcn)
 ```
 
+[Install with vcpkg](ports/README.md)
+
 ## Usage
 
 Style the window before showing it, then set individual variants. Keep the
