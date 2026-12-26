@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 project(ComposiaShadcn VERSION 0.1.0 LANGUAGES CXX)
 
+option(COMPOSIA_SHADCN_GALLERY "Build the interactive control gallery" ${PROJECT_IS_TOP_LEVEL})
 option(COMPOSIA_SHADCN_TESTS "Build renderer tests" ${PROJECT_IS_TOP_LEVEL})
 option(COMPOSIA_SHADCN_INSTALL "Install the library and CMake package" ${PROJECT_IS_TOP_LEVEL})
 
@@ -39,12 +40,22 @@ target_include_directories(ComposiaShadcn PUBLIC
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 target_link_libraries(ComposiaShadcn PUBLIC Composia::Controls PRIVATE dxguid dwmapi)
 
+if(COMPOSIA_SHADCN_GALLERY)
+    add_executable(shadcn-gallery WIN32 gallery/main.cpp ${COMPOSIA_MANIFEST})
+    target_link_libraries(shadcn-gallery PRIVATE Composia::Shadcn)
+    target_compile_options(shadcn-gallery PRIVATE /W4 /utf-8)
+endif()
+
 if(COMPOSIA_SHADCN_TESTS)
     enable_testing()
     add_executable(shadcn-tests tests/main.cpp ${COMPOSIA_MANIFEST})
     target_link_libraries(shadcn-tests PRIVATE Composia::Shadcn)
     add_test(NAME shadcn COMMAND shadcn-tests)
     add_test(NAME shadcn-warp COMMAND shadcn-tests --warp)
+    if(TARGET shadcn-gallery)
+        add_test(NAME gallery COMMAND shadcn-gallery --smoke)
+        add_test(NAME gallery-warp COMMAND shadcn-gallery --smoke-warp)
+    endif()
     option(COMPOSIA_SHADCN_DESKTOP_TESTS "Run popup tests on an isolated desktop" OFF)
     if(COMPOSIA_SHADCN_DESKTOP_TESTS)
         add_test(NAME shadcn-popup COMMAND shadcn-tests --desktop)

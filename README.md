@@ -58,4 +58,24 @@ controls added later, context menus and suggestion controllers. Pass a
 [ColorScheme](include/composia/Shadcn.hpp) as the second argument to `Theme`
 to customize colors. Windows high contrast takes priority.
 
+## Gallery
+
+Use [Composia’s Windows toolchain](https://github.com/BehroozRezvani/Composia#requirements).
+From this directory in an x64 Visual Studio developer PowerShell with
+`VCPKG_ROOT` set, run
+
+```powershell
+cmake -S . -B out/build -G Ninja -DCMAKE_CXX_COMPILER=clang-cl -DCMAKE_BUILD_TYPE=Release `
+  "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" `
+  -DVCPKG_TARGET_TRIPLET=x64-windows-static
+cmake --build out/build
+ctest --test-dir out/build --output-on-failure
+./out/build/shadcn-gallery.exe
+```
+
+The [gallery](gallery/main.cpp) keeps settings and tasks in memory. Switch
+appearance, drag the backup switch or try indeterminate progress. Optional
+`COMPOSIA_SHADCN_DESKTOP_TESTS` open popup windows and should run on an
+isolated desktop.
+
 [MIT License](LICENSE)
