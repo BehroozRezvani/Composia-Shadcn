@@ -248,6 +248,31 @@ void ranges(Application& app) {
     }
 }
 
+void progress(Application& app) {
+    auto bar = std::make_shared<ui::Progress>(L"Copy", 20, 80, 50);
+    ElementTree tree(bar);
+    tree.set_viewport({100, 12});
+    const Theme look{Appearance{.animations = false}};
+    look.apply(*bar);
+    require(pixel(app, tree, 25, 6) == look.colors().primary &&
+            pixel(app, tree, 70, 6) == 0xd1d1d1 &&
+            pixel(app, tree, 98, 6) != look.colors().primary, "Progress fill or track");
+    tree.set_viewport({40, 40});
+    look.apply(*bar, shadcn::ProgressStyle::ring);
+    require(pixel(app, tree, 38, 20) == look.colors().primary &&
+            pixel(app, tree, 2, 20) != look.colors().primary, "Ring range or direction");
+    bar->set_value(std::nullopt);
+    require(pixel(app, tree, 20, 20) == look.colors().primary, "Stationary busy cue");
+    for (auto style : {shadcn::ProgressStyle::bar, shadcn::ProgressStyle::ring}) {
+        Theme{Appearance{}}.apply(*bar, style);
+        (void)tree.take_dirty_bounds();
+        pixel(app, tree, 20, 2);
+        next_frame(tree);
+    }
+    bar->set_value(20);
+    require(pixel(app, tree, 20, 2) != look.colors().primary, "Busy motion ran into an empty ring");
+}
+
 }
 
 int main(int argc, char** argv) try {
@@ -258,6 +283,7 @@ int main(int argc, char** argv) try {
     buttons(app);
     choices(app);
     ranges(app);
+    progress(app);
     app.close();
     return 0;
 } catch (const winrt::hresult_error& error) {
