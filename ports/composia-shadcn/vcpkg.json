@@ -1,7 +1,8 @@
 {
   "name": "composia-shadcn",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "shadcn/ui theme for Composia controls",
+  "homepage": "https://github.com/BehroozRezvani/Composia-Shadcn",
   "license": "MIT",
   "supports": "windows & x64 & !uwp & !mingw",
   "dependencies": [

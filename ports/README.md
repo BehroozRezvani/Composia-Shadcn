@@ -3,16 +3,17 @@
 The overlay provides `composia-shadcn` and the Composia 0.4 revision it needs.
 It builds Debug and Release libraries for Windows x64.
 
-Put this overlay first if another port also provides Composia. The theme
-needs revision `c86c4fb` or later. If you build Composia from source, use
-the [source instructions](../README.md#installation) instead.
-
-From your app's directory, get the overlay and add the theme to your
-`vcpkg.json` dependencies.
+From your app directory, get the overlay for this release.
 
 ```powershell
-git clone --depth 1 --branch v0.1.0 https://github.com/BehroozRezvani/Composia-Shadcn.git vendor/Composia-Shadcn
+git clone --depth 1 --branch v0.1.1 https://github.com/BehroozRezvani/Composia-Shadcn.git vendor/Composia-Shadcn
 ```
+
+Put this overlay first if another one also provides Composia.
+If you build Composia from source, use
+the [source instructions](../README.md#installation) instead.
+
+Add the theme to your app's `vcpkg.json` dependencies.
 
 ```json
 { "dependencies": ["composia-shadcn"] }

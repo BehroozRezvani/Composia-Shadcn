@@ -15,7 +15,7 @@ include(FetchContent)
 
 FetchContent_Declare(ComposiaShadcn
     GIT_REPOSITORY https://github.com/BehroozRezvani/Composia-Shadcn.git
-    GIT_TAG v0.1.0)
+    GIT_TAG v0.1.1)
 FetchContent_MakeAvailable(ComposiaShadcn)
 
 target_link_libraries(my_app PRIVATE Composia::Shadcn)
@@ -23,7 +23,6 @@ target_link_libraries(my_app PRIVATE Composia::Shadcn)
 
 The theme requires Composia 0.4. CMake reuses your `Composia::Controls` target
 or installed SDK and fetches a tested revision if neither is available.
-Shadcn requires revision `c86c4fb` or later. Update older targets or SDKs first.
 
 <details>
 <summary>Starting a new app</summary>
@@ -47,7 +46,7 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 include(FetchContent)
 FetchContent_Declare(ComposiaShadcn
     GIT_REPOSITORY https://github.com/BehroozRezvani/Composia-Shadcn.git
-    GIT_TAG v0.1.0)
+    GIT_TAG v0.1.1)
 FetchContent_MakeAvailable(ComposiaShadcn)
 
 add_executable(my_app WIN32 main.cpp ${COMPOSIA_MANIFEST})
@@ -108,6 +107,15 @@ context menus and suggestion controllers directly with `theme.apply`.
 Pass a [color scheme](include/composia/Shadcn.hpp) as the second argument
 to `Theme` to customize the Neutral palette. Windows contrast colors take
 priority.
+
+Set custom text box sizes after applying the theme. For context menus
+and suggestions, pass a row height that accommodates the Windows text size.
+
+When a scroll view has no scrollbar, leave its edges clear so opaque
+content does not cover the keyboard focus ring.
+
+Progress rings request at least 24 DIPs. To use a smaller ring, call
+`set_label_measure({})` on the control after applying the theme.
 
 ## Gallery
 
