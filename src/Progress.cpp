@@ -61,6 +61,9 @@ void ring(const detail::Paint& p, layout::Rect r, float fraction, float turns = 
 
 void Theme::apply(controls::Progress& progress, ProgressStyle style) const {
     progress.set_tokens(tokens_);
+    progress.set_label_measure([style](std::wstring_view) {
+        return style == ProgressStyle::ring ? layout::Size{24, 24} : layout::Size{0, 8};
+    });
     progress.set_renderer([&progress, style, colors = colors_, contrast = contrast_,
                            motion = detail::Motion{animations_}, displayed = detail::Transition{},
                            busyStart = std::optional<detail::Time>{}]

@@ -318,6 +318,20 @@ void ranges(Application& app) {
     }
 }
 
+void progress_size() {
+    auto bar = std::make_shared<ui::Progress>(L"Copy");
+    auto panel = std::make_shared<Element>(ElementLayout{ElementLayout::Kind::stack});
+    panel->add(bar);
+    ElementTree tree(panel);
+    tree.set_viewport({160, 100});
+    const Theme theme{Appearance{}};
+    for (bool ring : {false, true, false}) {
+        theme.apply(*bar, ring ? shadcn::ProgressStyle::ring : shadcn::ProgressStyle::bar);
+        tree.update_layout();
+        require(bar->bounds().height == (ring ? 24 : 8), "Progress ignored the default size for its style");
+    }
+}
+
 void progress(Application& app) {
     auto bar = std::make_shared<ui::Progress>(L"Copy", 20, 80, 50);
     ElementTree tree(bar);
@@ -587,6 +601,7 @@ int main(int argc, char** argv) try {
     scrolling_focus(app);
     choices(app);
     ranges(app);
+    progress_size();
     progress(app);
     editing(app);
     scrollbars(app);
