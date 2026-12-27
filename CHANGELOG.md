@@ -4,6 +4,7 @@
 
 Upgrade from 0.1.0 for fresh installs. Its pinned Composia revision is no longer available.
 
+- Keep idle scrollbars visible when Windows is set to always show them.
 - Show keyboard focus over scrolling content and on lists without a selection.
 - Match popup and trigger widths and improve progress sizing and contrast.
 - Update dark choices, disabled sliders and splitters.
