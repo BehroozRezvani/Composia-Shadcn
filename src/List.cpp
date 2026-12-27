@@ -122,13 +122,20 @@ void Theme::apply(controls::ScrollView& view) const {
         tokens.foreground = colors_.foreground;
     }
     view.set_tokens(tokens);
-    if (!dynamic_cast<controls::List*>(&view)) {
-        view.set_renderer([colors = colors_, contrast = contrast_]
-            (ScopedSurfaceDraw& draw, const controls::Control& c, controls::State s, const controls::StyleTokens& t) {
-            detail::Paint{draw, t, s, colors, contrast}.focus(detail::bounds(c));
-        });
-    }
-    view.set_scrollbar_renderer([&owner = view, colors = colors_, contrast = contrast_,
+    const auto* list = dynamic_cast<const controls::List*>(&view);
+    const float radius = list ? 6.f : 4.f;
+    const auto outline = [list](controls::State s) { return s.focusVisible && (!list || !list->current()); };
+    view.set_renderer([&view, outline, radius, colors = colors_, contrast = contrast_, outlined = false]
+        (ScopedSurfaceDraw& draw, const controls::Control& c, controls::State s, const controls::StyleTokens& t) mutable {
+        const bool show = outline(s);
+        // A heading can become current with only that row invalidated.
+        if (outlined && !show && s.focusVisible) { view.invalidate(); }
+        outlined = show;
+        if (show && (!view.scrollbar() || view.scroll_limit() == 0)) {
+            detail::Paint{draw, t, s, colors, contrast}.focus(detail::bounds(c), radius);
+        }
+    });
+    view.set_scrollbar_renderer([&owner = view, outline, radius, colors = colors_, contrast = contrast_,
                                  motion = detail::Motion{animations_ && !contrast_},
                                  width = detail::Transition{}, opacity = detail::Transition{},
                                  offset = std::optional<double>{}, wasActive = false, lastActive = detail::Time{}]
@@ -160,6 +167,8 @@ void Theme::apply(controls::ScrollView& view) const {
                                           : layout::Rect{0, b.height - 9, b.width, 9});
             }, frame.moving ? 16 : static_cast<int>(std::ceil(hold)));
         }
+        // This pass runs above the content, even after the scrollbar has faded.
+        if (outline(p.state)) { p.focus(detail::bounds(view), radius); }
         if (alpha <= 0) { return; }
         if (expand > 0) {
             p.fill(resize(bar.track), thickness / 2, contrast ? p.brush(t.background) : p.brush(colors.foreground, .04f * alpha * expand));

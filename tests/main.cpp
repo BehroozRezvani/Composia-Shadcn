@@ -7,6 +7,7 @@
 #include <composia/Picker.hpp>
 #include <composia/Progress.hpp>
 #include <composia/ElementWindow.hpp>
+#include <composia/Panel.hpp>
 #include <composia/Text.hpp>
 #include <algorithm>
 #include <cmath>
@@ -175,6 +176,57 @@ void keyboard_focus(Application& app) {
     check(std::make_shared<ui::Button>(L"Save", [] {}));
     check(std::make_shared<ui::Dropdown>(L"Choose", ui::Items::strings({L"Blue"})));
     check(std::make_shared<ui::Menu>(L"Edit", ui::Items::strings({L"Copy"})));
+
+    for (bool empty : {false, true}) {
+        auto items = empty ? ui::Items{} : ui::Items::strings({L"Heading", L"Prague"});
+        items.selectable = [](std::size_t i) { return i != 0; };
+        auto list = std::make_shared<ui::List>(L"Cities", items);
+        ElementWindow window(app, L"List focus", 200, 90, list);
+        theme.apply(window);
+        auto& tree = window.elements();
+        tree.set_viewport({180, 80});
+        tree.focus(list.get());
+        SendMessageW(window.hwnd(), WM_KEYDOWN, VK_SHIFT, 0);
+        require(!list->current() && !list->selected() && pixel(app, tree, 1, 48) == 0xffffff,
+                "A list with no current row lost keyboard focus");
+        if (!empty) {
+            (void)tree.take_dirty_bounds();
+            tree.key({VK_DOWN, true});
+            (void)tree.take_dirty_bounds(); // The heading alone was invalidated.
+            require(list->current() == 0 && !list->selected() && pixel(app, tree, 1, 48) == 0,
+                    "The list outline remained after moving to a heading");
+            const auto damage = tree.take_dirty_bounds();
+            require(damage && damage->height == 80, "Moving to a heading left part of the old outline");
+        }
+    }
+}
+
+void scrolling_focus(Application& app) {
+    const auto content = [](std::size_t) {
+        return std::make_shared<Panel>([](ScopedSurfaceDraw& draw, layout::Size size) {
+            draw.context()->FillRectangle({0, 0, size.width, size.height}, draw.solid_brush(0x404040));
+        });
+    };
+    const auto check = [&](std::shared_ptr<ui::ScrollView> view) {
+        ElementWindow window(app, L"Scrolling focus", 200, 90, view);
+        Theme{Appearance{}}.apply(window);
+        auto& tree = window.elements();
+        tree.set_viewport({180, 80});
+        require(pixel(app, tree, 0, 40) == 0x404040 && view->scroll_limit() > 0, "Expected opaque scrolling content");
+        tree.focus(view.get());
+        SendMessageW(window.hwnd(), WM_KEYDOWN, VK_SHIFT, 0);
+        require(view->focus_visible() && pixel(app, tree, 0, 40) != 0x404040,
+                "Opaque scrolling content covered the keyboard focus ring");
+    };
+    auto view = std::make_shared<ui::ScrollView>(L"Page");
+    auto page = content(0);
+    page->set_preferred_size({180, 400});
+    view->set_content(page);
+    check(view);
+
+    auto items = ui::Items::strings({L"One", L"Two", L"Three"});
+    items.content = content;
+    check(std::make_shared<ui::List>(L"Cards", items));
 }
 
 void choices(Application& app) {
@@ -532,6 +584,7 @@ int main(int argc, char** argv) try {
     motion_lifetime();
     buttons(app);
     keyboard_focus(app);
+    scrolling_focus(app);
     choices(app);
     ranges(app);
     progress(app);
