@@ -317,6 +317,9 @@ void ranges(Application& app) {
         tree.pointer_leave();
         slider->set_value(vertical ? 50 : -50);
         require(pixel(app, tree, vertical ? 20 : 12, vertical ? 12 : 20) == 0xffffff, "Endpoint clipped thumb");
+        slider->set_enabled(false);
+        const auto dim = pixel(app, tree, vertical ? 20 : 12, vertical ? 12 : 20);
+        require(dim < 0xffffff && dim > theme.colors().muted, "Disabled slider did not dim the thumb");
 
         auto splitter = std::make_shared<ui::Splitter>(L"Divider", 0, 200, 100, axis);
         theme.apply(*splitter);

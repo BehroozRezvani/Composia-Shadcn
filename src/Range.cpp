@@ -40,7 +40,8 @@ void Theme::apply(controls::Slider& slider) const {
                    p.brush(contrast ? colors.foreground : t.focus, contrast ? 1.f : alpha * .5f));
         }
         const auto thumb = along(vertical, at - radius, center, radius * 2, radius * 2);
-        p.fill(thumb, radius, p.brush(contrast ? t.background : 0xffffff));
+        const auto fill = s.disabled ? mix(t.background, 0xffffff, .5f) : 0xffffff;
+        p.fill(thumb, radius, p.brush(contrast ? t.background : fill));
         p.outline(thumb, radius, p.accent(), s.pressed ? 2 : 1);
         if (frame.moving) {
             motion.request([&slider, vertical, at, center] {
