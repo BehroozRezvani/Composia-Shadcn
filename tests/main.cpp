@@ -482,6 +482,11 @@ void window_theme(Application& app) {
             title->style().foreground == theme.colors().foreground, "Headline or application wrapping");
     Theme{Appearance{.highContrast = true, .colors = {.windowText = 0x258799}}}.apply(window);
     require(title->style().foreground == 0x258799, "High contrast text");
+
+    auto save = std::make_shared<ui::Button>(L"Save", [] {});
+    ElementWindow pane(app, L"Pane", 120, 60, save, window.hwnd());
+    theme.apply(pane);
+    require(save->tokens() == theme.tokens(), "Child window styling");
 }
 
 void desktop(Application& app) {

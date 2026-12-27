@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Allow `Theme::apply` to style child windows.
+
 ## 0.1.0 - 2026-12-26
 
 - Add `Composia::Shadcn` with light and dark Neutral palettes, text scaling,
