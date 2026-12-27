@@ -48,7 +48,7 @@ void choice(controls::Control& control, const Theme& theme, Choice kind) {
             const Rect box{4, y - 8, 16, 16};
             const bool radio = kind == Choice::radio;
             const float radius = radio ? 8.f : 4.f;
-            p.fill(box, radius, p.brush(t.background));
+            p.fill(box, radius, dark && !contrast ? p.brush(colors.input, .3f) : p.brush(t.background));
             if (!radio && amount > 0) { p.fill(box, radius, p.brush(ink, amount)); }
             p.outline(box, radius, p.brush(s.selected ? ink : edge, !s.selected && s.disabled && !contrast ? .5f : 1.f));
             if (radio) {

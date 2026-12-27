@@ -286,6 +286,16 @@ void choices(Application& app) {
     const auto r = group->option(1).viewport_bounds();
     require(group->selected() == 1 && pixel(app, radios, 12, r.y + r.height / 2) == theme.colors().primary,
             "Keyboard radio selection");
+
+    dark.apply(*box);
+    box->set_checked(false);
+    dark.apply(*group);
+    radios.set_background(dark.colors().card);
+    const auto empty = group->option(0).viewport_bounds();
+    const auto tint = pixel(app, tree, 12, 16);
+    require(tint > dark.colors().card && tint < dark.colors().input &&
+            pixel(app, radios, 12, empty.y + empty.height / 2) == tint,
+            "Unchecked dark choices did not tint their card");
 }
 
 void ranges(Application& app) {
