@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(ComposiaShadcn VERSION 0.1.1 LANGUAGES CXX)
+project(ComposiaShadcn VERSION 0.1.2 LANGUAGES CXX)
 
 option(COMPOSIA_SHADCN_GALLERY "Build the interactive control gallery" ${PROJECT_IS_TOP_LEVEL})
 option(COMPOSIA_SHADCN_TESTS "Build renderer tests" ${PROJECT_IS_TOP_LEVEL})
