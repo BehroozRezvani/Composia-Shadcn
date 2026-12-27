@@ -208,16 +208,28 @@ void scrolling_focus(Application& app) {
             draw.context()->FillRectangle({0, 0, size.width, size.height}, draw.solid_brush(0x404040));
         });
     };
-    const auto check = [&](std::shared_ptr<ui::ScrollView> view) {
+    const auto check = [&](const auto& view) {
         ElementWindow window(app, L"Scrolling focus", 200, 90, view);
         Theme{Appearance{}}.apply(window);
         auto& tree = window.elements();
         tree.set_viewport({180, 80});
-        require(pixel(app, tree, 0, 40) == 0x404040 && view->scroll_limit() > 0, "Expected opaque scrolling content");
+        const auto idle = pixel(app, tree, 0, 40);
+        require(idle == 0x404040 && view->scroll_limit() > 0, "Expected opaque scrolling content");
         tree.focus(view.get());
         SendMessageW(window.hwnd(), WM_KEYDOWN, VK_SHIFT, 0);
-        require(view->focus_visible() && pixel(app, tree, 0, 40) != 0x404040,
+        require(view->focus_visible() && pixel(app, tree, 0, 40) != idle,
                 "Opaque scrolling content covered the keyboard focus ring");
+        if constexpr (requires { view->set_overlay_renderer({}); }) {
+            if (view->scroll_limit() == 0) { return; }
+            view->set_scrollbar(false);
+            require(pixel(app, tree, 0, 40) != idle, "Hiding the scrollbar hid the focus ring");
+            view->set_scrollbar(true);
+            tree.set_viewport({180, 400});
+            require(pixel(app, tree, 0, 40) != idle && view->scroll_limit() == 0,
+                    "The focus ring disappeared when the content fit");
+            tree.focus(nullptr);
+            require(pixel(app, tree, 0, 40) == idle, "The scroll view kept its focus ring after losing focus");
+        }
     };
     auto view = std::make_shared<ui::ScrollView>(L"Page");
     auto page = content(0);

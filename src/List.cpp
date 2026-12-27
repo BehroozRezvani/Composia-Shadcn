@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <utility>
 
 namespace composia::shadcn {
 namespace detail {
@@ -122,6 +123,18 @@ controls::List::RowRenderer rows(const controls::List& list, const Theme& theme,
 }
 }
 
+namespace {
+// Older 0.4 SDKs can only paint above children through the scrollbar.
+void set_focus_renderer(auto& view, controls::Control::Renderer paint) {
+    if constexpr (requires { view.set_overlay_renderer({}); }) {
+        view.set_renderer({});
+        view.set_overlay_renderer(std::move(paint));
+    } else {
+        view.set_renderer(std::move(paint));
+    }
+}
+}
+
 void Theme::apply(controls::ScrollView& view) const {
     auto tokens = tokens_;
     if (contrast_) {
@@ -132,7 +145,7 @@ void Theme::apply(controls::ScrollView& view) const {
     const auto* list = dynamic_cast<const controls::List*>(&view);
     const float radius = list ? 6.f : 4.f;
     const auto outline = [list](controls::State s) { return s.focusVisible && (!list || !list->current()); };
-    view.set_renderer([&view, outline, radius, colors = colors_, contrast = contrast_, outlined = false]
+    set_focus_renderer(view, [&view, outline, radius, colors = colors_, contrast = contrast_, outlined = false]
         (ScopedSurfaceDraw& draw, const controls::Control& c, controls::State s, const controls::StyleTokens& t) mutable {
         const bool show = outline(s);
         // A heading can become current with only that row invalidated.
@@ -175,7 +188,7 @@ void Theme::apply(controls::ScrollView& view) const {
                                           : layout::Rect{0, b.height - 9, b.width, 9});
             }, frame.moving ? 16 : static_cast<int>(std::ceil(hold)));
         }
-        // This pass runs above the content, even after the scrollbar has faded.
+        // Paint the cue under the thumb so it still shows the scroll position.
         if (outline(p.state)) { p.focus(detail::bounds(view), radius); }
         if (alpha <= 0) { return; }
         if (expand > 0) {
