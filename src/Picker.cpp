@@ -59,7 +59,6 @@ void Theme::apply(controls::Picker& picker) const {
     picker.set_row_renderer(rows(picker.popup(), *this, nullptr, &picker));
     picker.set_popup_presentation({
         .minimumRowHeight = 32 * t.fontSize / 14,
-        .padding = 4,
         .paintHost = [t, colors = colors_, contrast = contrast_](ScopedSurfaceDraw& draw, layout::Size size) {
             const Paint p{draw, t, {}, colors, contrast};
             Rect r{0, 0, size.width, size.height};
@@ -86,7 +85,8 @@ void Theme::apply(controls::Picker& picker) const {
                 fade.Duration(std::chrono::milliseconds{fast});
                 canvas.StartAnimation(L"Opacity", fade);
             }
-        }
+        },
+        .verticalPadding = 4
     });
 }
 

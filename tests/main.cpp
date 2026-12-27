@@ -501,9 +501,11 @@ void popups(Application& app) {
     require(before == theme.colors().input && pixel(app, tree, 120, 0) == before, "Dropdown frame shifted on selection");
     require(picker->open(), "Dropdown did not open");
     const auto b = picker->popup().viewport_bounds();
-    require(b.width == 192 && b.y == 40 && b.height == 96 && picker->focused(),
-            "The menu did not start below its field");
-    require(pixel(app, tree, 116, 56) == theme.colors().accent, "The selected row is missing");
+    require(b.x == 0 && b.width == picker->bounds().width && b.y == 40 && b.height == 96 && picker->focused(),
+            "The popup should match its field and retain the top inset");
+    require(pixel(app, tree, 3, 56) == palette.popover && pixel(app, tree, 4, 56) == palette.accent &&
+            pixel(app, tree, 195, 56) == palette.accent && pixel(app, tree, 196, 56) == palette.popover,
+            "The selected row lost its side insets");
     tree.key({VK_DOWN, true});
     require(checked(0) && !checked(1), "Moving the preview changed the check mark");
     picker->set_selected(2);
@@ -587,7 +589,9 @@ void desktop(Application& app) {
         auto* popup = field->popup_window();
         require(popup && popup->is_open() && field->focused(), "Popup lost keyboard ownership");
         const auto list = field->popup().viewport_bounds();
-        require(std::abs(list.width - 160) <= 1 && std::abs(list.height - 96) <= 1, "Detached list geometry");
+        const auto frame = popup->client_bounds();
+        require(std::abs(frame.width - field->bounds().width) <= 1 && std::abs(frame.height - 104) <= 1 &&
+                list.x == 0 && list.y == 4 && std::abs(list.height - 96) <= 1, "Detached popup geometry");
         SendMessageW(window.hwnd(), WM_KEYDOWN, VK_DOWN, 0);
         SendMessageW(window.hwnd(), WM_KEYDOWN, VK_ESCAPE, 0);
         require(!field->expanded() && field->selected() == 1, "Escape accepted an uncommitted selection");

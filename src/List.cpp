@@ -64,7 +64,7 @@ controls::List::RowRenderer rows(const controls::List& list, const Theme& theme,
         const float amount = row.selection.to(frame, selected && !s.disabled ? 1.f : 0.f);
         const float y = size.height / 2;
         const float radius = view ? 6.f : 4.f;
-        const float inset = committed ? 0.f : 4.f;
+        constexpr float inset = 4;
         const Rect r{inset, 0, size.width - 2 * inset, size.height};
         if (contrast && hot) { p.fill(r, radius, p.brush(t.accent)); }
         if (!contrast) {
