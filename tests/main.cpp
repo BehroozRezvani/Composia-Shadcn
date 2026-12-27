@@ -355,6 +355,20 @@ void progress(Application& app) {
     }
     bar->set_value(20);
     require(pixel(app, tree, 20, 2) != look.colors().primary, "Busy motion ran into an empty ring");
+
+    // The system highlight may be nearly as bright as window text.
+    const Appearance hc{.highContrast = true, .colors = {.window = 0x131326, .windowText = 0xffffff,
+        .buttonFace = 0x282828, .buttonText = 0xbbbbbb, .highlight = 0xffee32, .highlightText = 0}};
+    const Theme contrast{hc};
+    bar->set_value(50);
+    contrast.apply(*bar);
+    tree.set_viewport({100, 12});
+    require(pixel(app, tree, 25, 6) == hc.colors.highlight && pixel(app, tree, 75, 6) == hc.colors.window &&
+            pixel(app, tree, 75, 2) == hc.colors.windowText, "Contrast bar needs a hollow track");
+    contrast.apply(*bar, shadcn::ProgressStyle::ring);
+    tree.set_viewport({40, 40});
+    require(pixel(app, tree, 38, 20) == hc.colors.highlight && pixel(app, tree, 2, 20) == hc.colors.window &&
+            pixel(app, tree, 0, 20) > 0xaaaaaa, "Contrast ring needs a hollow track");
 }
 
 void editing(Application& app) {

@@ -8,10 +8,19 @@
 
 namespace composia::shadcn {
 namespace {
+detail::Brush track(const detail::Paint& p) {
+    return p.brush(p.contrast ? p.colors.background : detail::mix(p.t.background, p.t.accent, .2f));
+}
+
+void bar_track(const detail::Paint& p, layout::Rect r) {
+    p.fill(r, r.height / 2, track(p));
+    if (p.contrast) { p.outline(r, r.height / 2, p.brush(p.colors.foreground)); }
+}
+
 void busy_bar(const detail::Paint& p, layout::Rect r, float elapsed) {
     const float height = std::min(r.height, 8.f);
     const float y = (r.height - height) / 2;
-    p.fill({0, y, r.width, height}, height / 2, p.brush(p.contrast ? p.colors.border : detail::mix(p.t.background, p.t.accent, .2f)));
+    bar_track(p, {0, y, r.width, height});
     const float time = std::fmod(elapsed + 450, 1800.f);
     const auto segment = [&](float delay, float duration) {
         const float phase = (time - delay) / duration;
@@ -31,7 +40,8 @@ void ring(const detail::Paint& p, layout::Rect r, float fraction, float turns = 
     const D2D1_POINT_2F center{r.width / 2, r.height / 2};
     const D2D1_ELLIPSE circle{center, radius, radius};
     auto* dc = p.draw.context().get();
-    dc->DrawEllipse(circle, p.brush(p.contrast ? p.colors.border : detail::mix(p.t.background, p.t.accent, .2f)), stroke);
+    if (p.contrast) { dc->DrawEllipse(circle, p.brush(p.colors.foreground), stroke); }
+    dc->DrawEllipse(circle, track(p), p.contrast ? std::max(stroke - 2, stroke / 2) : stroke);
     if (fraction <= 0) { return; }
     if (fraction >= 1) {
         dc->DrawEllipse(circle, p.accent(), stroke);
@@ -107,8 +117,7 @@ void Theme::apply(controls::Progress& progress, ProgressStyle style) const {
         const float height = std::min(r.height, 8.f);
         const float end = r.width * fraction;
         const float y = (r.height - height) / 2;
-        const auto track = contrast ? colors.border : detail::mix(t.background, t.accent, .2f);
-        p.fill({0, y, r.width, height}, height / 2, p.brush(track));
+        bar_track(p, {0, y, r.width, height});
         if (end > 0) {
             auto* dc = draw.context().get();
             dc->PushAxisAlignedClip({0, y, end, y + height}, D2D1_ANTIALIAS_MODE_ALIASED);
