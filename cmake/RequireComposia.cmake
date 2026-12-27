@@ -15,7 +15,7 @@ function(shadcn_require_api target header method)
         endif()
     endforeach()
     set(_shadcn_error
-        "Composia Shadcn needs Composia 0.4 with ${method} (c86c4fb or later). Update your Composia target or installed SDK, or put the Shadcn overlay first."
+        "Composia Shadcn needs Composia 0.4 with ${method} (tested with 21fb0ca). Update your Composia target or installed SDK, or put the Shadcn overlay first."
         PARENT_SCOPE)
 endfunction()
 set(_shadcn_error "")
