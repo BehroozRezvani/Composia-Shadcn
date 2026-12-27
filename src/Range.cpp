@@ -59,7 +59,7 @@ void Theme::apply(controls::Splitter& splitter) const {
         const auto r = bounds(c);
         const bool active = !s.disabled && (s.hovered || s.pressed);
         const float center = (vertical ? r.width : r.height) / 2;
-        const auto color = active ? p.accent() : s.disabled ? p.text() : p.brush(colors.border);
+        const auto color = active ? p.accent() : s.disabled && contrast ? p.text() : p.brush(colors.border);
         p.fill(along(vertical, 0, center, vertical ? r.height : r.width, active ? 3 : 1), 1, color);
         p.focus(r);
     });

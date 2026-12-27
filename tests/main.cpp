@@ -328,6 +328,10 @@ void ranges(Application& app) {
         const auto idle = pixel(app, panes, 4, 4);
         panes.pointer({PointerEvent::Kind::move, {4, 4}});
         require(pixel(app, panes, 4, 4) != idle, "No divider feedback");
+        splitter->set_enabled(false);
+        require(pixel(app, panes, 4, 4) == idle, "Disabled splitter stood out more than an idle divider");
+        Theme{Appearance{.highContrast = true, .colors = {.grayText = 0x577799}}}.apply(*splitter);
+        require(pixel(app, panes, 4, 4) == 0x577799, "Contrast splitter lost the disabled system color");
     }
 }
 
