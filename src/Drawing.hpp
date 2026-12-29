@@ -23,7 +23,7 @@ public:
     [[nodiscard]] layout::Size measure(std::wstring_view, float fontSize, DWRITE_TEXT_ALIGNMENT = DWRITE_TEXT_ALIGNMENT_LEADING);
     // A pressable shares one shaped label between measurement and painting.
     static std::shared_ptr<Label> attach(controls::Control&, float fontSize, float inset, float minHeight,
-                                         DWRITE_TEXT_ALIGNMENT = DWRITE_TEXT_ALIGNMENT_LEADING, float minWidth = 0);
+                                         DWRITE_TEXT_ALIGNMENT = DWRITE_TEXT_ALIGNMENT_LEADING);
     void paint(ScopedSurfaceDraw&, std::wstring_view, float fontSize, Rect, Brush,
                DWRITE_TEXT_ALIGNMENT = DWRITE_TEXT_ALIGNMENT_LEADING);
 private:

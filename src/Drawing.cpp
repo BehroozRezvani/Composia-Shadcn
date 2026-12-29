@@ -63,12 +63,12 @@ layout::Size Label::measure(std::wstring_view text, float fontSize, DWRITE_TEXT_
 }
 
 std::shared_ptr<Label> Label::attach(controls::Control& control, float fontSize, float inset, float minHeight,
-                                     DWRITE_TEXT_ALIGNMENT alignment, float minWidth) {
+                                     DWRITE_TEXT_ALIGNMENT alignment) {
     auto label = std::make_shared<Label>(DWRITE_FONT_WEIGHT_MEDIUM);
-    control.set_label_measure([label, fontSize, inset, minHeight, alignment, minWidth](std::wstring_view text) {
-        if (text.empty()) { return layout::Size{std::max(minWidth, inset), minHeight}; }
+    control.set_label_measure([label, fontSize, inset, minHeight, alignment](std::wstring_view text) {
+        if (text.empty()) { return layout::Size{inset, minHeight}; }
         const auto size = label->measure(text, fontSize, alignment);
-        return layout::Size{std::max(minWidth, size.width + inset), std::max(minHeight, size.height + 12)};
+        return layout::Size{size.width + inset, std::max(minHeight, size.height + 12)};
     });
     return label;
 }

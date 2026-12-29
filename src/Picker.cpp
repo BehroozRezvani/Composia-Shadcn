@@ -22,8 +22,20 @@ StyleTokens menu_tokens(const Theme& theme) {
 void Theme::apply(controls::Picker& picker) const {
     const bool menu = picker.popup().role() == controls::ListRole::menu;
     picker.set_tokens(tokens_);
-    auto label = Label::attach(picker, tokens_.fontSize, 48, 36, DWRITE_TEXT_ALIGNMENT_LEADING,
-                               menu ? 0.f : 112 * tokens_.fontSize / 14);
+    auto label = menu ? Label::attach(picker, tokens_.fontSize, 48, 36)
+                      : std::make_shared<Label>(DWRITE_FONT_WEIGHT_MEDIUM);
+    if (!menu) {
+        // The name is visible only while the selection is empty. Keep the
+        // subscription for exactly as long as this measurement is installed.
+        auto changed = std::make_shared<Connection>(picker.on_selection([&picker](auto) {
+            picker.invalidate_measure();
+        }));
+        picker.set_label_measure([&picker, changed, label, font = tokens_.fontSize](std::wstring_view text) {
+            const float placeholder = picker.selected() ? 0.f : label->measure(text, font).width + 48;
+            return layout::Size{std::max(112 * font / 14, placeholder),
+                                std::max(36.f, std::ceil(font * 20 / 14) + 12)};
+        });
+    }
     picker.set_renderer([&picker, label, menu, colors = colors_, contrast = contrast_, dark = dark_,
                          motion = Motion{animations_}, hover = Transition{}]
         (ScopedSurfaceDraw& draw, const controls::Control& c, State s, const StyleTokens& t) mutable {
