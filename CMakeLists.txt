@@ -66,12 +66,20 @@ endif()
 
 if(COMPOSIA_SHADCN_INSTALL)
     include(CMakePackageConfigHelpers)
+    include(cmake/SdkHeaders.cmake)
+    _shadcn_sdk_headers(_shadcn_headers)
+    if(NOT _shadcn_headers)
+        message(FATAL_ERROR "Cannot locate Composia headers for the installed package.")
+    endif()
+    configure_file(cmake/ComposiaShadcnConfig.cmake.in ComposiaShadcnConfig.cmake @ONLY)
+
     set(package_dir "${CMAKE_INSTALL_LIBDIR}/cmake/ComposiaShadcn")
     install(TARGETS ComposiaShadcn EXPORT ComposiaShadcnTargets)
     install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
     install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/ComposiaShadcn)
     install(EXPORT ComposiaShadcnTargets NAMESPACE Composia:: DESTINATION ${package_dir})
     write_basic_package_version_file(ComposiaShadcnConfigVersion.cmake COMPATIBILITY SameMinorVersion)
-    install(FILES cmake/RequireComposia.cmake cmake/ComposiaShadcnConfig.cmake
+    install(FILES cmake/RequireComposia.cmake cmake/SdkHeaders.cmake
+        "${CMAKE_CURRENT_BINARY_DIR}/ComposiaShadcnConfig.cmake"
         "${CMAKE_CURRENT_BINARY_DIR}/ComposiaShadcnConfigVersion.cmake" DESTINATION ${package_dir})
 endif()
