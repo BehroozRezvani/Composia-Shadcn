@@ -362,6 +362,16 @@ void progress_size() {
     }
 }
 
+void pump(int delay) {
+    auto clock = std::make_shared<Element>();
+    ElementTree signals(clock);
+    signals.set_viewport({1, 1});
+    (void)signals.take_dirty_bounds();
+    shadcn::detail::Motion wake{true};
+    wake.request([&] { clock->invalidate(); }, delay);
+    next_frame(signals);
+}
+
 void progress(Application& app) {
     auto bar = std::make_shared<ui::Progress>(L"Copy", 20, 80, 50);
     ElementTree tree(bar);
@@ -379,6 +389,15 @@ void progress(Application& app) {
     require(pixel(app, tree, 20, 20) == look.colors().primary, "Stationary busy cue");
     for (auto style : {shadcn::ProgressStyle::bar, shadcn::ProgressStyle::ring}) {
         Theme{Appearance{}}.apply(*bar, style);
+        (void)tree.take_dirty_bounds();
+        pixel(app, tree, 20, 2);
+        next_frame(tree);
+        bar->set_enabled(false);
+        pixel(app, tree, 20, 20);
+        (void)tree.take_dirty_bounds();
+        pump(64);
+        require(!tree.take_dirty_bounds(), "Disabled busy progress kept requesting frames");
+        bar->set_enabled(true);
         (void)tree.take_dirty_bounds();
         pixel(app, tree, 20, 2);
         next_frame(tree);
@@ -448,15 +467,6 @@ void editing(Application& app) {
 }
 
 void scrollbars(Application& app) {
-    const auto pump = [](int delay) {
-        auto clock = std::make_shared<Element>();
-        ElementTree signals(clock);
-        signals.set_viewport({1, 1});
-        (void)signals.take_dirty_bounds();
-        shadcn::detail::Motion wake{true};
-        wake.request([&] { clock->invalidate(); }, delay);
-        next_frame(signals);
-    };
     for (auto axis : {layout::Axis::vertical, layout::Axis::horizontal}) {
         const bool vertical = axis == layout::Axis::vertical;
         auto view = std::make_shared<ui::ScrollView>(L"Files", axis, 100);
