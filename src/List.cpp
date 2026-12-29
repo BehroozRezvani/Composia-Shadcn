@@ -17,6 +17,13 @@ bool auto_hide_scrollbars() noexcept {
 }
 
 namespace {
+constexpr float rowMargin = 12, checkWidth = 24, treeWidth = 20;
+constexpr float shortcutShare = .45f, shortcutGap = 8;
+
+float level_indent(const controls::Items& items, std::size_t index) {
+    return items.level ? 16 * static_cast<float>(items.level(index)) : 0;
+}
+
 struct Row {
     Label label, shortcut;
     controls::List::Index index;
@@ -37,6 +44,32 @@ void chevron(Paint p, float x, float y, bool expanded, Brush ink) {
         dc->DrawLine({x + 2, y}, {x - 2, y + 4}, ink, 1.3f);
     }
 }
+}
+
+layout::Size measure_menu(const controls::List& list, float fontSize) {
+    // The menu can be repopulated between openings. Only measure text the theme draws.
+    const auto& items = list.items();
+    Label label;
+    layout::Size result{0, std::ceil(32 * fontSize / 14)};
+    for (std::size_t i = 0; i < items.count; ++i) {
+        if (items.separator && items.separator(i)) { continue; }
+        const auto text = label.measure(items.label(i), fontSize);
+        float width = text.width;
+        float height = text.height;
+        if (items.accelerator) {
+            if (const auto key = items.accelerator(i); !key.empty()) {
+                const auto shortcut = label.measure(key, fontSize);
+                // The shortcut gets at most this fraction of the text area.
+                width = std::max(width + shortcutGap + shortcut.width, std::ceil(shortcut.width / shortcutShare));
+                height = std::max(height, shortcut.height);
+            }
+        }
+        if (items.level || items.expanded) { width += treeWidth + level_indent(items, i); }
+        result.width = std::max(result.width, width);
+        result.height = std::max(result.height, height + 8);
+    }
+    result.width += 2 * rowMargin + (items.checked ? checkWidth : 0);
+    return result;
 }
 
 // Each controller owns its list. Keep at most 32 shaped labels, independent
@@ -92,23 +125,22 @@ RowPainters rows(const controls::List& list, const Theme& theme, controls::List*
         if (frame.moving && view) { motion.request([view] { view->invalidate(); }); }
         const auto ink = contrast ? p.text(hot) : hot ? p.brush(colors.accentForeground) : p.text();
         const auto& items = list.items();
-        const float margin = 8 + r.x;
-        float left = margin;
+        float left = rowMargin;
         if (items.level || items.expanded) {
-            if (items.level) { left += 16 * static_cast<float>(items.level(i)); }
+            left += level_indent(items, i);
             if (items.expanded) {
                 if (auto open = items.expanded(i)) { chevron(p, left + 4, y, *open, ink); }
             }
-            left += 20;
+            left += treeWidth;
         }
         if (items.checked) {
             if (s.checked) {
                 draw.context()->DrawLine({left, y}, {left + 4, y + 4}, ink, 1.5f);
                 draw.context()->DrawLine({left + 3, y + 4}, {left + 11, y - 4}, ink, 1.5f);
             }
-            left += 24;
+            left += checkWidth;
         }
-        float right = size.width - margin;
+        float right = size.width - rowMargin;
         if (committed && !menu && !items.checked) {
             if (committed->value == i) {
                 draw.context()->DrawLine({right - 12, y}, {right - 8, y + 4}, ink, 1.5f);
@@ -120,10 +152,10 @@ RowPainters rows(const controls::List& list, const Theme& theme, controls::List*
         if (items.accelerator) {
             const auto key = items.accelerator(i);
             if (!key.empty()) {
-                const float width = std::max(0.f, (right - left) * .45f);
+                const float width = std::max(0.f, (right - left) * shortcutShare);
                 row.shortcut.paint(draw, key, t.fontSize, {right - width, 0, width, textHeight},
                                    contrast || s.disabled ? ink : p.brush(colors.mutedForeground), DWRITE_TEXT_ALIGNMENT_TRAILING);
-                right -= std::min(width, std::ceil(row.shortcut.width())) + 8;
+                right -= std::min(width, std::ceil(row.shortcut.width())) + shortcutGap;
             }
         }
         row.label.paint(draw, text, t.fontSize, {left, 0, right - left, textHeight}, ink);

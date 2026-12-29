@@ -8,6 +8,8 @@ namespace composia::shadcn::detail {
 
 bool auto_hide_scrollbars() noexcept;
 
+layout::Size measure_menu(const controls::List&, float fontSize);
+
 struct RowPainters {
     controls::List::RowRenderer row, focus;
 };

@@ -108,8 +108,11 @@ Pass a [color scheme](include/composia/Shadcn.hpp) as the second argument
 to `Theme` to customize the Neutral palette. Windows contrast colors take
 priority.
 
-Set custom text box sizes after applying the theme. For context menus
-and suggestions, pass a row height that accommodates the Windows text size.
+Set custom text box sizes after applying the theme. For suggestions,
+pass a row height that accommodates the Windows text size.
+
+Context menus measure labels and shortcuts when opened. With an SDK
+that predates `ContextMenu::set_measure`, size menus in the app.
 
 For focus cues above opaque content, use a Composia SDK with
 `ScrollView::set_overlay_renderer` and a second renderer in
