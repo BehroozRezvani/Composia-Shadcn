@@ -401,6 +401,30 @@ void progress(Application& app) {
             pixel(app, tree, 0, 20) > 0xaaaaaa, "Contrast ring needs a hollow track");
 }
 
+void disabled_rich_text(Application& app) {
+    [&]<class Options>(Options options) {
+        if constexpr (requires { options.richText; }) {
+            options.richText = true;
+            auto box = std::make_shared<TextBox>(options);
+            box->set_rtf(R"({\rtf1\ansi{\colortbl;\red255\green0\blue0;}\cf1\fs36\b WWW})");
+            Theme{Appearance{.dark = true}}.apply(*box);
+            ElementTree tree(box);
+            tree.set_viewport({220, 72});
+            const auto ink = [&] {
+                return pixel(app, tree, 6, 6, 96, 180, 60);
+            };
+            const auto enabled = ink();
+            box->set_enabled(false);
+            const auto dim = ink();
+            require((dim >> 16) > (dim & 255) + 30 && (dim >> 16) < (enabled >> 16),
+                    "Disabling rich text should dim the red text without recoloring it");
+            Theme{Appearance{.highContrast = true, .colors = {.grayText = 0x00ff00}}}.apply(*box);
+            const auto contrast = ink();
+            require((contrast >> 16) > 220 && (contrast & 255) < 60, "High contrast hid the rich text");
+        }
+    }(TextBox::Options{});
+}
+
 void editing(Application& app) {
     TextBox::Options options{.name = L"Name", .maxLength = 16, .placeholder = L"Type a name"};
     auto box = std::make_shared<TextBox>(options, L"London");
@@ -685,6 +709,7 @@ int main(int argc, char** argv) try {
     ranges(app);
     progress_size();
     progress(app);
+    disabled_rich_text(app);
     editing(app);
     scrollbars(app);
     row_focus(app);
