@@ -795,10 +795,16 @@ void desktop(Application& app) {
     window.show(SW_SHOWNORMAL);
     UpdateWindow(window.hwnd());
     for (bool enabled : {true, false}) {
-        Theme{Appearance{.animations = enabled}}.apply(*field);
+        Theme{Appearance{.dark = enabled, .animations = enabled}}.apply(*field);
         require(window.focus_element(*field) && field->open(), "Opening a detached popup");
         auto* popup = field->popup_window();
         require(popup && popup->is_open() && field->focused(), "Popup lost keyboard ownership");
+        const auto frameRoot = popup->composition_target().root().Parent();
+        require(frameRoot != nullptr, "Missing popup underlay");
+        const auto surface = frameRoot.Children().First().Current().as<composition::SpriteVisual>();
+        const auto fill = surface.Brush().as<composition::CompositionColorBrush>().Color();
+        const auto rgb = (std::uint32_t(fill.R) << 16) | (std::uint32_t(fill.G) << 8) | fill.B;
+        require(rgb == field->popup().tokens().background, "Reopening kept the previous popup color");
         const auto list = field->popup().viewport_bounds();
         const auto frame = popup->client_bounds();
         require(std::abs(frame.width - field->bounds().width) <= 1 && std::abs(frame.height - 104) <= 1 &&

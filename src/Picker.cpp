@@ -88,9 +88,13 @@ void Theme::apply(controls::Picker& picker) const {
             const auto& canvas = target.canvas();
             canvas.StopAnimation(L"Opacity");
             canvas.Opacity(1);
+            // The window can reopen with different colors and motion preferences.
+            const auto red = static_cast<std::uint8_t>(t.background >> 16);
+            const auto green = static_cast<std::uint8_t>(t.background >> 8);
+            const auto blue = static_cast<std::uint8_t>(t.background);
+            window.set_dark(.2126 * red + .7152 * green + .0722 * blue <= 127.5);
+            if (animate || target.root().Parent()) { target.set_background({255, red, green, blue}); }
             if (animate) {
-                target.set_background({255, static_cast<std::uint8_t>(t.background >> 16),
-                                       static_cast<std::uint8_t>(t.background >> 8), static_cast<std::uint8_t>(t.background)});
                 auto fade = canvas.Compositor().CreateScalarKeyFrameAnimation();
                 fade.InsertKeyFrame(0, 0);
                 fade.InsertKeyFrame(1, 1);
