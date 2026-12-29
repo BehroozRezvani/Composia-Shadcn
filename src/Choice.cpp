@@ -24,7 +24,8 @@ void choice(controls::Control& control, const Theme& theme, Choice kind) {
         const float amount = drag ? *drag : check.to(frame, s.selected ? 1.f : 0.f);
         const auto ink = s.disabled ? t.disabled : t.accent;
         const auto edge = s.disabled && contrast ? t.disabled : t.border;
-        const auto mark = contrast && !s.selected ? t.foreground : t.accentForeground;
+        const bool on = drag ? *drag > .5f : s.selected;
+        const auto mark = contrast && !on ? t.foreground : t.accentForeground;
         if (kind == Choice::track) {
             const Rect track{4, y - 9, 32, 18};
             const auto base = contrast ? t.background : dark ? colors.muted : t.border;
@@ -37,9 +38,9 @@ void choice(controls::Control& control, const Theme& theme, Choice kind) {
                 dc->PushLayer(layer, nullptr);
             }
             const auto pop = wil::scope_exit([&] { if (fade) { dc->PopLayer(); } });
-            const auto trackColor = contrast ? (s.selected ? ink : base) : mix(base, t.accent, amount);
+            const auto trackColor = contrast ? (on ? ink : base) : mix(base, t.accent, amount);
             p.fill(track, 9, p.brush(trackColor));
-            if (contrast) { p.outline(track, 9, p.text(s.selected)); }
+            if (contrast) { p.outline(track, 9, p.text(on)); }
             const float x = 5 + 14 * amount;
             const auto dot = contrast ? mark : dark ? mix(t.foreground, t.accentForeground, amount) : t.background;
             p.fill({x, y - 8, 16, 16}, 8, p.brush(contrast && s.disabled && !s.selected ? t.disabled : dot));

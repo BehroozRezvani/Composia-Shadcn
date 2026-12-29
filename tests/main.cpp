@@ -420,6 +420,23 @@ void progress(Application& app) {
             pixel(app, tree, 0, 20) > 0xaaaaaa, "Contrast ring needs a hollow track");
 }
 
+void switch_preview(Application& app) {
+    const Appearance hc{.highContrast = true, .colors = {.buttonFace = 0x202020, .buttonText = 0xffffff,
+        .highlight = 0x006080, .highlightText = 0xffff00}};
+    auto toggle = std::make_shared<ui::Toggle>(L"Sync");
+    Theme{hc}.apply(*toggle, shadcn::ToggleStyle::toggleSwitch);
+    ElementTree tree(toggle);
+    tree.set_viewport({160, 40});
+    tree.pointer({PointerEvent::Kind::down, {13, 20}, PointerEvent::Button::left});
+    tree.pointer({PointerEvent::Kind::move, {27, 20}, PointerEvent::Button::left});
+    require(!toggle->checked() && pixel(app, tree, 13, 20) == hc.colors.highlight &&
+            pixel(app, tree, 27, 20) == hc.colors.highlightText, "Switch colors lagged behind the drag");
+    tree.key({VK_ESCAPE, true});
+    tree.pointer({PointerEvent::Kind::up, {27, 20}, PointerEvent::Button::left});
+    require(!toggle->checked() && pixel(app, tree, 27, 20) == hc.colors.buttonFace,
+            "Cancelling the drag left the switch highlighted");
+}
+
 void disabled_rich_text(Application& app) {
     [&]<class Options>(Options options) {
         if constexpr (requires { options.richText; }) {
@@ -839,6 +856,7 @@ int main(int argc, char** argv) try {
     ranges(app);
     progress_size();
     progress(app);
+    switch_preview(app);
     disabled_rich_text(app);
     editing(app);
     scrollbars(app);
