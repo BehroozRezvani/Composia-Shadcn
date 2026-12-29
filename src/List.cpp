@@ -23,6 +23,10 @@ struct Row {
     Transition selection;
 };
 
+std::pair<Rect, float> row_shape(layout::Size size, bool list) {
+    return {{4, 0, size.width - 8, size.height}, list ? 6.f : 4.f};
+}
+
 void chevron(Paint p, float x, float y, bool expanded, Brush ink) {
     auto* dc = p.draw.context().get();
     if (expanded) {
@@ -37,7 +41,8 @@ void chevron(Paint p, float x, float y, bool expanded, Brush ink) {
 
 // Each controller owns its list. Keep at most 32 shaped labels, independent
 // of model size. A popup starts with its current selection on every open.
-controls::List::RowRenderer rows(const controls::List& list, const Theme& theme, controls::List* view, controls::Picker* picker) {
+RowPainters rows(const controls::List& list, const Theme& theme, controls::List* view,
+                 controls::Picker* picker) {
     // The list can outlive its trigger. Keep the committed value separate from the keyboard preview.
     struct Selection {
         controls::List::Index value;
@@ -56,8 +61,14 @@ controls::List::RowRenderer rows(const controls::List& list, const Theme& theme,
             }
         });
     }
-    return [&list, view, committed, colors = theme.colors(), contrast = theme.high_contrast(),
-            motion = Motion{view && theme.animations()}, cache = std::array<Row, 32>{}]
+    auto focus = [isList = view != nullptr, colors = theme.colors(), contrast = theme.high_contrast()]
+        (ScopedSurfaceDraw& draw, std::size_t, std::wstring_view, layout::Size size, State s, const StyleTokens& t) {
+        if (!s.focusVisible) { return; }
+        const auto [r, radius] = row_shape(size, isList);
+        Paint{draw, t, s, colors, contrast}.focus(r, radius);
+    };
+    auto row = [&list, view, committed, colors = theme.colors(), contrast = theme.high_contrast(),
+                motion = Motion{view && theme.animations()}, cache = std::array<Row, 32>{}]
         (ScopedSurfaceDraw& draw, std::size_t i, std::wstring_view text, layout::Size size, State s, const StyleTokens& t) mutable {
         const Paint p{draw, t, s, colors, contrast};
         auto& row = cache[i % cache.size()];
@@ -71,9 +82,7 @@ controls::List::RowRenderer rows(const controls::List& list, const Theme& theme,
         auto frame = motion.frame();
         const float amount = row.selection.to(frame, selected && !s.disabled ? 1.f : 0.f);
         const float y = size.height / 2;
-        const float radius = view ? 6.f : 4.f;
-        constexpr float inset = 4;
-        const Rect r{inset, 0, size.width - 2 * inset, size.height};
+        const auto [r, radius] = row_shape(size, view != nullptr);
         if (contrast && hot) { p.fill(r, radius, p.brush(t.accent)); }
         if (!contrast) {
             const float hover = view && !s.pressed ? .5f : 1.f;
@@ -83,7 +92,7 @@ controls::List::RowRenderer rows(const controls::List& list, const Theme& theme,
         if (frame.moving && view) { motion.request([view] { view->invalidate(); }); }
         const auto ink = contrast ? p.text(hot) : hot ? p.brush(colors.accentForeground) : p.text();
         const auto& items = list.items();
-        const float margin = 8 + inset;
+        const float margin = 8 + r.x;
         float left = margin;
         if (items.level || items.expanded) {
             if (items.level) { left += 16 * static_cast<float>(items.level(i)); }
@@ -118,8 +127,8 @@ controls::List::RowRenderer rows(const controls::List& list, const Theme& theme,
             }
         }
         row.label.paint(draw, text, t.fontSize, {left, 0, right - left, textHeight}, ink);
-        p.focus(r, radius);
     };
+    return {std::move(row), std::move(focus)};
 }
 }
 
@@ -202,7 +211,7 @@ void Theme::apply(controls::ScrollView& view) const {
 
 void Theme::apply(controls::List& list) const {
     apply(static_cast<controls::ScrollView&>(list));
-    list.set_row_renderer(detail::rows(list, *this, &list));
+    detail::set_rows(list, detail::rows(list, *this, &list));
     list.set_separator_renderer([colors = colors_, contrast = contrast_]
         (ScopedSurfaceDraw& draw, std::size_t, layout::Size size, const controls::StyleTokens& t) {
         const detail::Paint p{draw, t, {}, colors, contrast};

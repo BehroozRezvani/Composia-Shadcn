@@ -56,7 +56,7 @@ void Theme::apply(controls::Picker& picker) const {
     const auto t = menu_tokens(*this);
     picker.set_popup_tokens(t);
     picker.set_popup_renderer({});
-    picker.set_row_renderer(rows(picker.popup(), *this, nullptr, &picker));
+    set_rows(picker, rows(picker.popup(), *this, nullptr, &picker));
     picker.set_popup_presentation({
         .minimumRowHeight = 32 * t.fontSize / 14,
         .paintHost = [t, colors = colors_, contrast = contrast_](ScopedSurfaceDraw& draw, layout::Size size) {
@@ -93,12 +93,12 @@ void Theme::apply(controls::Picker& picker) const {
 void Theme::apply(controls::ContextMenu& menu) const {
     menu.set_tokens(menu_tokens(*this));
     menu.set_vertical_padding(4);
-    menu.set_row_renderer(rows(menu.list(), *this));
+    set_rows(menu, rows(menu.list(), *this));
 }
 
 void Theme::apply(controls::AutoSuggest& suggestions) const {
     suggestions.set_tokens(menu_tokens(*this));
     suggestions.set_vertical_padding(4);
-    suggestions.set_row_renderer(rows(suggestions.popup(), *this));
+    set_rows(suggestions, rows(suggestions.popup(), *this));
 }
 } // namespace composia::shadcn
